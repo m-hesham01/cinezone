@@ -1,0 +1,510 @@
+## Epics and user stories
+
+Each story becomes one GitHub issue, and each Given/When/Then scenario becomes one Cucumber acceptance test that runs in CI against the full stack. Cinema and movie names below are made up.
+
+### E1 Accounts and access
+
+Security runs through every story in this plan, not only sign-up and sign-in: the Security section sets the controls, and each epic’s scenarios include the checks that apply to it.
+
+**US-01 Register.** As a moviegoer, I want to create an account with email and password and confirm my email, so that my tickets are saved to me.
+
+```gherkin
+Scenario: New moviegoer registers
+  Given no account exists for "layla@example.com"
+  When she registers with a valid password
+  Then she sees "Check your email to finish signing up"
+  And a confirmation link reaches her inbox
+  And her password is stored only as an argon2id hash
+
+Scenario: Registering an email that already exists reveals nothing
+  Given an account exists for "layla@example.com"
+  When someone registers with that email
+  Then they see the same "Check your email to finish signing up" message, in about the same time
+  And no second account is created
+  And the real owner gets an email saying someone tried to sign up with their address
+```
+
+**US-02 Sign in and stay signed in.** As a user, I want to stay signed in on my phone so that I don’t log in before every booking.
+
+```gherkin
+Scenario: Access token refresh
+  Given Layla signed in and her 15-minute access token has expired
+  When the app calls the API with her refresh token
+  Then she gets a new access token and a new refresh token
+  And the old refresh token no longer works
+
+Scenario: A stolen refresh token is reused
+  Given Layla's refresh token was already used once
+  When anyone presents it again
+  Then every session from that sign-in is revoked
+  And the event is written to the audit log
+
+Scenario: Wrong password and unknown email look the same
+  When someone signs in with a wrong password for a real account
+  And someone signs in with an email that has no account
+  Then both get "Email or password is incorrect" with the same status and about the same response time
+```
+
+**US-03 Roles and permissions.** As the product owner, I want three fixed roles (moviegoer, usher, admin) mapped to permissions and checked at every layer, so that one missed check never exposes anything. The map and the layers are set out under Security.
+
+```gherkin
+Scenario: Admin routes don't exist for anyone else
+  Given Layla is signed in as a moviegoer
+  When she calls any admin endpoint
+  Then she gets 404 with exactly the same body as a route that doesn't exist
+
+Scenario: Other people's bookings don't exist for you
+  Given Omar has a hold and a ticket
+  When Layla asks for Omar's hold or ticket by its ID
+  Then she gets 404, the same as for an ID that was never used
+
+Scenario: Ushers only scan at their own cinema
+  Given Nour is an usher at "Nile Cinema Zamalek"
+  When she scans a ticket for another cinema
+  Then the app shows "Not valid here" and nothing else about the ticket
+
+Scenario: A service checks again even if the gateway is skipped
+  Given a moviegoer's valid token
+  When a request to cancel a showtime reaches the catalog service directly, without the gateway
+  Then the service checks the token and the permission itself
+  And answers 404 without changing anything
+
+Scenario: The app only shows what a role can use
+  Given Layla is a moviegoer
+  When she opens the app
+  Then no admin or usher screens, tabs or links appear
+
+Scenario: A service can only reach its own data
+  Given the booking service's database user
+  When it tries to read the catalog database
+  Then MongoDB refuses the read
+
+Scenario: Every route declares a permission
+  Given a new endpoint is added without a permission
+  When CI runs
+  Then the build fails
+```
+
+**EN-07 Security baseline.** As the product owner, I want the same protections on every service from the first sprint, so that no endpoint is ever shipped unguarded.
+
+```gherkin
+Scenario: Query operators in a request are refused
+  When someone signs in with the email {"$ne": null}
+  Then the request fails validation with a generic 400
+  And no database query runs with that value
+
+Scenario: Server errors give nothing away
+  Given a service throws an unexpected error
+  When the response reaches the caller
+  Then it holds only a generic message and the request ID
+  And no stack trace, library version or internal host name
+
+Scenario: Repeated failed sign-ins are slowed down
+  Given 5 failed sign-ins for one account within 15 minutes
+  When another attempt arrives
+  Then it is delayed or refused with the same generic message
+  And the lockout is written to the audit log
+
+Scenario: Security headers on every response
+  When any API or web response is served
+  Then it carries HSTS, a content security policy for the web build, nosniff and frame protection
+  And no X-Powered-By header
+```
+
+### E2 Showtimes
+
+**US-04 Place showtimes on screens.** As an admin, I want each imported showtime on a free screen of the right format so that it gets a real seat map.
+
+```gherkin
+Scenario: Showtime placed on a free screen of its format
+  Given "Nile Cinema Zamalek" has two IMAX screens and Screen 3 is busy at 19:00
+  When the import brings a 19:00 IMAX showtime of "The Last Pharaoh"
+  Then it is placed on the other IMAX screen
+  And a ShowtimeScheduled event is published
+
+Scenario: One screen shows different movies through the day
+  Given "Delta Screens Maadi" has one Standard screen
+  When the import brings "The Shining" at 12:00 and "The Last Pharaoh" at 19:00, both in Standard
+  Then both are placed on that screen as two separate showtimes
+  And each showtime has its own seat inventory, holds and tickets
+
+Scenario: Showtimes on one screen can't overlap
+  Given Screen 1 shows a 150-minute movie at 12:00, so it is busy until 14:50 with cleaning
+  When the import brings another Standard showtime at 14:30 at the same cinema
+  Then it is not placed on Screen 1
+
+Scenario: No screen fits
+  Given every IMAX screen at "Nile Cinema Zamalek" is busy at 21:00
+  When the import brings another 21:00 IMAX showtime
+  Then that showtime is not bookable and is flagged for the admin
+  And it goes to the review queue and is counted in that run's summary
+```
+
+**US-05 Cancel a showtime.** As an admin, I want to cancel a showtime so that ticket holders are told before they travel. (Should)
+
+```gherkin
+Scenario: Cancelling notifies every ticket holder
+  Given the 21:00 IMAX showing has 3 confirmed bookings
+  When Karim cancels it
+  Then all 3 bookings become cancelled
+  And each ticket holder gets a cancellation email
+  And the showtime no longer accepts holds
+```
+
+### E3 Discovery
+
+**US-06 Now Showing.** As a moviegoer, I want a grid of posters of everything showing at partner cinemas so that I can pick a movie first.
+
+```gherkin
+Scenario: Only movies with upcoming showtimes appear
+  Given "The Last Pharaoh" has showtimes this week and "Old Reel" has none
+  When Layla opens the home tab
+  Then she sees the poster and title of "The Last Pharaoh"
+  And "Old Reel" is not shown
+```
+
+**US-07 Movie-first booking.** As a moviegoer, after picking a movie I want to choose a cinema, then a format offered there, then a showtime.
+
+```gherkin
+Scenario: Only formats the cinema offers for that movie
+  Given "The Last Pharaoh" plays at Nile Cinema in IMAX and Standard
+  And at Delta Screens in Standard only
+  When Layla picks the movie and then Delta Screens
+  Then she is offered Standard only
+  And she sees only future, non-cancelled showtimes, sold-out ones marked
+```
+
+**US-08 Cinema locator.** As a moviegoer, I want to find cinemas on a map, in a list sorted by distance or by searching, so that I can pick one near me.
+
+```gherkin
+Scenario: Nearest cinemas first
+  Given Layla allows location access and is in Zamalek
+  When she opens the Cinemas tab
+  Then the list starts with the closest cinema and shows each distance
+  And each cinema has a pin on the map
+
+Scenario: Location not allowed
+  Given Layla denies location access
+  When she opens the Cinemas tab
+  Then she can pick a city and sees its cinemas by name
+
+Scenario: Search by name or area
+  When Layla searches "maadi"
+  Then she sees "Delta Screens Maadi"
+```
+
+**US-09 Cinema-first booking.** As a moviegoer, after picking a cinema I want to see its movies, then pick a movie, a format and a showtime.
+
+### E4 Seats and holds
+
+**US-10 Seat map.** As a moviegoer, I want to see the screen’s layout with seat types, prices and which seats are free, so that I pick good seats.
+
+**US-11 Hold seats.** As a moviegoer, I want to hold up to 6 seats for 10 minutes so that nobody takes them while I pay.
+
+```gherkin
+Scenario: Two people race for the same seat
+  Given seat G-7 for the 21:00 IMAX showing is free
+  When Layla and Omar request a hold on G-7 at the same moment
+  Then exactly one hold succeeds
+  And the other request fails with 409 "seat unavailable"
+
+Scenario: Hold limit
+  Given Layla holds 6 seats for a showtime
+  When she tries to hold one more
+  Then the request fails with 422 and she still holds 6
+```
+
+**US-12 Holds expire.** As a cinema, I want unpaid holds to release on their own so that seats go back on sale.
+
+```gherkin
+Scenario: Unpaid hold expires
+  Given Layla holds G-7 and does not pay
+  When 10 minutes pass
+  Then G-7 is free again within 60 seconds
+  And a HoldExpired event is published
+```
+
+**US-13 Resume my booking.** As a moviegoer, I want to pick up my own booking after a crash, a closed app or a declined payment, so that my own hold never locks me out.
+
+```gherkin
+Scenario: App closed mid-booking
+  Given Layla holds G-7 and G-8 for the 21:00 IMAX showing with 6 minutes left
+  When she reopens the app
+  Then she sees "Complete your booking" with the movie, seats and time left
+  And tapping it opens checkout with G-7 and G-8 still hers
+
+Scenario: Her own seats show as hers
+  Given Layla holds G-7
+  When she opens that showtime's seat map
+  Then G-7 shows as selected by her, not as taken
+
+Scenario: Declined payment keeps her seats
+  Given Layla's payment for G-7 was declined
+  Then she is back at checkout with G-7 held and the same countdown
+  And she can pay again until the hold expires
+
+Scenario: One booking at a time
+  Given Layla holds seats for one showtime
+  When she tries to hold seats for another showtime
+  Then she is asked to complete or release the first booking
+```
+
+**US-14 Change or release seats.** As a moviegoer, I want to swap or drop seats in my hold without waiting for it to expire. (Should)
+
+**US-15 Live seat updates.** As a moviegoer, I want seats to change colour as others take them, without refreshing. (Could)
+
+**US-29 Free seating.** As a moviegoer at a cinema with free seating, I want to book a number of places instead of picking seats, so that I can still book ahead and just come early for a good seat. (Should)
+
+```gherkin
+Scenario: Booking places, not seats
+  Given "Lotus Cinema Downtown" uses free seating and its 19:00 showtime has 50 places left
+  When Layla opens that showtime
+  Then she sees "Free seating, 50 places left" and picks how many, with no seat map
+  And holding 3 places leaves 47 for everyone else for 10 minutes
+
+Scenario: Never more tickets than places
+  Given a free-seating showtime has 2 places left
+  When Layla and Omar each try to hold 2 places at the same moment
+  Then exactly one hold succeeds
+  And the other request fails with 409 "not enough places"
+
+Scenario: Same hold and resume rules as reserved seats
+  Given Layla holds 3 places and closes the app
+  When she reopens it within 10 minutes
+  Then she sees "Complete your booking" with 3 places and the time left
+  And an unpaid hold gives its places back when it expires
+
+Scenario: Free-seating tickets at the door
+  Given Layla bought 3 places for that showtime
+  Then she has 3 QR tickets marked "Free seating"
+  And each admits one person once, at that showtime's screen
+
+Scenario: The admin sets the seating mode
+  Given an imported cinema uses free seating
+  When Karim switches it to free seating in the admin portal
+  Then its new showtimes sell places up to each screen's capacity
+  And the next import keeps the setting
+  And showtimes that already have holds or tickets keep the mode they had
+```
+
+### E5 Checkout and tickets
+
+**US-16 Pay for held seats.** As a moviegoer, I want to pay for my held seats so that they become mine. Payment goes through the provider’s page, and the booking is confirmed only by the provider’s signed webhook, never by the app.
+
+```gherkin
+Scenario: Successful payment confirms the booking
+  Given Layla holds G-7 and G-8 and starts checkout
+  When the payment provider sends a signed webhook saying the payment succeeded
+  Then her booking is confirmed and both seats show as sold
+  And a BookingConfirmed event is published
+
+Scenario: The same webhook arrives twice
+  Given Layla's booking was confirmed by a webhook
+  When the provider sends the same webhook again
+  Then nothing changes and only one set of tickets exists
+
+Scenario: Forged webhook is rejected
+  Given Layla holds G-7
+  When a webhook arrives with a signature that does not match
+  Then the request fails with 401 and the booking is not confirmed
+
+Scenario: Payment succeeds after the hold expired
+  Given Layla's hold on G-7 expired and G-7 was then sold to Omar
+  When the provider's signed webhook for Layla's payment arrives
+  Then her payment is voided through the provider and no ticket is issued
+  And she gets a message that the seats were released and the payment voided
+  And if G-7 had still been free, it would have been booked for her instead
+```
+
+**US-17 QR tickets.** As a moviegoer, I want one QR ticket per seat so that each friend can get in.
+
+**US-18 Your Tickets tab.** As a moviegoer, I want in-progress, upcoming and past bookings in one tab, with upcoming tickets readable offline.
+
+```gherkin
+Scenario: In-progress booking listed
+  Given Layla holds G-7 with 4 minutes left
+  When she opens Your Tickets
+  Then the booking is listed as in progress with a countdown and a button to complete it
+
+Scenario: Tickets without signal
+  Given Layla has a confirmed booking for tonight
+  When her phone is offline and she opens Your Tickets
+  Then the QR codes still show
+```
+
+### E6 Notifications
+
+**US-19 Booking confirmation.** As a moviegoer, I want my tickets by email and in the app’s Messages screen so that I have a backup.
+
+```gherkin
+Scenario: Confirmation on every channel
+  Given Layla's booking was just confirmed
+  When the notification service handles BookingConfirmed
+  Then one email with her tickets reaches the demo inbox within 10 seconds
+  And the same confirmation appears in her Messages screen
+  And handling the same event twice sends nothing new
+
+Scenario: A failing channel doesn't block the others
+  Given the email channel is down
+  When Layla's booking is confirmed
+  Then the in-app message is still delivered
+  And the email is retried and recorded as pending
+```
+
+**US-25 Messages screen.** As a moviegoer, I want one screen with every message CineZone sent me, including email copies, so that I can find a confirmation without leaving the app. It doubles as the demo inbox.
+
+### E7 Entry
+
+**US-20 Scan at the screen entrance.** As an usher, I want to scan a QR code and see whether it admits to this screen now, so that each ticket gets in once.
+
+```gherkin
+Scenario: A ticket works once
+  Given Layla's ticket for G-7, Screen 3, 21:00 is valid and unused
+  When Nour scans it at Screen 3 at 20:50
+  Then the app shows "Valid, seat G-7"
+  And scanning it again shows "Already used" with the first scan time
+
+Scenario: Wrong screen
+  When Nour scans that ticket at Screen 5
+  Then the app shows "This ticket is for Screen 3"
+```
+
+### E9 Data import and admin
+
+**US-21 Import from elCinema.** As an admin, I want cinemas, their formats, movies and showtimes imported from elCinema.com every Wednesday so that CineZone shows what’s really on in Egypt.
+
+```gherkin
+Scenario: New showtimes are imported
+  Given elCinema lists a showtime that CineZone doesn't have yet
+  When the import runs
+  Then the showtime appears in CineZone with its format
+  And running the import again creates no duplicate
+
+Scenario: One broken page doesn't stop the run
+  Given elCinema's page for one cinema can't be read
+  When the import runs
+  Then every other cinema is still imported
+  And the run is recorded as partial, naming the cinema that failed
+```
+
+**US-22 Movie details from TMDB.** As a moviegoer, I want a poster, plot and running time for every movie so that the poster grid looks like a real app.
+
+```gherkin
+Scenario: Movie matched on TMDB
+  Given the import brought "The Last Pharaoh" (2026)
+  When movie details are fetched
+  Then its poster, plot and running time come from TMDB
+
+Scenario: No match on TMDB
+  Given an imported movie has no match on TMDB
+  When movie details are fetched
+  Then it shows a placeholder poster and is flagged for the admin
+```
+
+**US-23 Admin edits survive imports.** As an admin, I want to rename a cinema and move its map pin and keep those changes after the next import.
+
+```gherkin
+Scenario: Fake name and fixed pin stay
+  Given Karim renamed an imported cinema to "Nile Cinema Zamalek" and moved its pin
+  When the import runs again
+  Then the name and pin stay as Karim set them
+  And other fields of that cinema still update from the import
+```
+
+**US-24 Add or hide a movie.** As an admin, I want to add a movie by searching TMDB, or hide one, so that the Now Showing grid shows what I want. (Should)
+
+```gherkin
+Scenario: Hidden movie stays hidden
+  Given Karim hid a movie
+  When the import brings it again
+  Then it stays out of Now Showing
+```
+
+### E10 Admin alerts and system log
+
+Admins hear about what needs them, not about every action: one message per import run, and an alert for only a short list of other events. Everything else goes to the system log, where an admin can look it up.
+
+**US-26 Import result for the admin.** As an admin, I want one in-app message after each import run that tells me how it went, so that I know whether anything needs me without reading every change.
+
+```gherkin
+Scenario: Nothing changed
+  Given the Wednesday 11:00 run finds the same cinemas, movies and showtimes as last week
+  When the run ends
+  Then each admin gets one message: "Wednesday import: no changes since the last run"
+
+Scenario: Updated with no problems
+  Given the run adds 40 showtimes and updates 6 movies, and every showtime finds a screen
+  When the run ends
+  Then each admin gets one message with those counts and "nothing to review"
+
+Scenario: Some items need review
+  Given the run brings a third 21:00 IMAX showtime at "Nile Cinema Zamalek", which has two IMAX screens
+  When the run ends
+  Then each admin gets one message saying 1 item needs review, with a link to the review queue
+  And no separate message is sent for that item
+
+Scenario: The run fails
+  Given elCinema can't be reached at all
+  When the run gives up after its retries
+  Then each admin gets one message that the run failed and the last good data is still live
+
+Scenario: Only admins see it
+  Given Layla is a moviegoer
+  Then no import message appears in her Messages screen
+```
+
+**US-27 Review queue for import problems.** As an admin, I want everything an import couldn’t settle on its own in one list, so that I can fix each problem once. Items in v1.0: a showtime with no free screen of its format, a movie with no match on TMDB, a cinema page that couldn’t be read, a format with no screen template, and a showtime that disappeared from elCinema but already has tickets sold.
+
+```gherkin
+Scenario: Placing a clashing showtime by hand
+  Given the review queue holds the third 21:00 IMAX showtime at "Nile Cinema Zamalek"
+  When Karim places it on Screen 5, which is free at that time
+  Then the showtime becomes bookable and the item is resolved
+  And placing it on a screen that is busy at that time is refused
+
+Scenario: A showtime with sold tickets disappears from the source
+  Given a showtime has 12 tickets sold
+  When the next import no longer lists it
+  Then it stays as it is and goes to the review queue for Karim to keep or cancel
+  And it is never cancelled without an admin
+
+Scenario: Resolved items stay resolved
+  Given Karim dismissed an item for a movie with no TMDB match
+  When the next import brings the same movie unchanged
+  Then the item doesn't come back
+  And it comes back only if the source data for that movie changes
+```
+
+**US-28 System log and admin alerts.** As an admin, I want a searchable log of important events and an alert only for the few that need action, so that I can trace what happened without being flooded. (Should) The log holds import runs, admin edits, showtime cancellations, review decisions and the security events from the audit log. Besides US-26’s import messages, only three things raise an alert: messages landing in a dead-letter topic, a refresh token being reused, and 10 or more sign-in lockouts within 15 minutes.
+
+```gherkin
+Scenario: Alerts are grouped, not repeated
+  Given 30 messages land in booking.booking.v1.dlq within an hour
+  Then each admin gets one alert for that topic in that hour, with the count
+
+Scenario: Routine actions are logged, not alerted
+  When Karim renames a cinema
+  Then the system log records who, what, when and the request ID
+  And no admin gets a message
+
+Scenario: Finding what happened
+  Given a week of log entries
+  When Karim filters by "import" and last Wednesday
+  Then he sees both Wednesday runs with their outcome and counts
+
+Scenario: The log can't be edited
+  When anyone, an admin included, tries to change or delete a log entry
+  Then no route allows it, and the entry stays as written
+```
+
+### E8 Platform enablers
+
+These have no end user, but each has acceptance criteria of its own.
+
+- **EN-01 Walking skeleton:** monorepo, gateway and one service, CI green, deployed to staging on Day 2.
+- **EN-02 Messaging foundation:** shared event envelope and schemas, transactional outbox, idempotent consumers, dead-letter topics.
+- **EN-03 Observability:** structured JSON logs, request IDs across services and Kafka, health and readiness endpoints, basic metrics.
+- **EN-04 Rate limiting:** per user and per IP at the gateway, backed by Redis, with tighter limits and growing delays on sign-in, registration and hold creation.
+- **EN-05 Seat contention load test:** k6 script with 200 virtual users racing for 50 seats, asserting zero double bookings, plus a free-seating run where 200 users race for 50 places and no more than 50 tickets are sold.
+- **EN-06 Seat templates and seed file:** a seat layout template per format, a price table per format, and a small seed file of cinemas, movies and showtimes used in tests and whenever the import can’t run.
+- **SP-01 Import spike (half a day):** map elCinema’s pages and TMDB’s API to our model, list what’s missing, and record the result as an ADR before writing the importer.
