@@ -67,5 +67,6 @@ Run these from the repo root:
 
 - `pnpm install` once after cloning. It also sets up the commit message hook.
 - `pnpm dev` starts the gateway on port 4000 and identity on 4001. Check http://localhost:4000/api/v1/health.
+- `pnpm stack:up` builds and starts everything in Docker: the services, MongoDB, Redis and Kafka. `pnpm stack:down` stops it and keeps the data. It uses port 4000 too, so stop `pnpm dev` first.
 - `pnpm test`, `pnpm typecheck` and `pnpm build` run through Turborepo. For one service, add a filter, for example `pnpm test --filter=@cinezone/gateway`.
 - `pnpm lint` and `pnpm format`.

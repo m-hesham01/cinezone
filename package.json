@@ -7,6 +7,8 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "stack:up": "docker compose -f infra/docker-compose.yml up --build --detach --wait",
+    "stack:down": "docker compose -f infra/docker-compose.yml down",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
