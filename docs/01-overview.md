@@ -24,6 +24,8 @@ CineZone is a cross-platform app for booking exact seats across a network of par
 
 ## Personas
 
+These are example users, one per role, to keep the stories easy to read. CineZone supports any number of moviegoers, admins and ushers, and nothing in the code is tied to these names.
+
 | Persona | Who | Wants | Pain today |
 | --- | --- | --- | --- |
 | Layla, moviegoer | 24, goes to the cinema with friends twice a month, books on her phone | See what’s on across cinemas, pick seats together, pay fast | One app per chain; a crash leaves her seats held against her |
