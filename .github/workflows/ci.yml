@@ -49,3 +49,16 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start the whole stack
+        run: docker compose -f infra/docker-compose.yml up --build --detach --wait --wait-timeout 180
+      - name: The gateway answers through identity
+        run: curl --fail --silent --show-error http://localhost:4000/api/v1/health
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose -f infra/docker-compose.yml logs --tail 100

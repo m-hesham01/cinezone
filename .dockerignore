@@ -1,0 +1,12 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!services
+**/node_modules
+**/dist
+**/coverage
+**/.turbo
+**/test
+**/.env*
