@@ -63,4 +63,9 @@ Check with Mohamed before adding a new service, a dependency outside the stack i
 
 ## Commands
 
-EN-01 sets up the run, test and lint commands. Add them here once they exist.
+Run these from the repo root:
+
+- `pnpm install` once after cloning. It also sets up the commit message hook.
+- `pnpm dev` starts the gateway on port 4000 and identity on 4001. Check http://localhost:4000/api/v1/health.
+- `pnpm test`, `pnpm typecheck` and `pnpm build` run through Turborepo. For one service, add a filter, for example `pnpm test --filter=@cinezone/gateway`.
+- `pnpm lint` and `pnpm format`.
