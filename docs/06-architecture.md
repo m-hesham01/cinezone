@@ -34,10 +34,10 @@ Booking is the core service: it both publishes and consumes. Redis also backs Ca
 | Service | Owns | Store | Publishes | Consumes |
 | --- | --- | --- | --- | --- |
 | Gateway | Routing, JWT check, rate limits, request IDs, combined API docs | Redis | None | None |
-| Identity | Users, roles (moviegoer, admin, usher), the cinema an usher belongs to, refresh tokens | MongoDB identity | UserRegistered, UserRoleChanged | None |
+| Identity | Users, roles (moviegoer, admin, usher), the cinema an usher belongs to, refresh tokens | MongoDB identity | UserRegistered, UserRoleChanged, AccountEmailRequested | None |
 | Catalog | Cinemas and their locations, screens with their seating mode, formats, seat layouts, movies, showtimes, prices, admin overrides, the review queue; a seats-left count per showtime | MongoDB catalog, Redis cache | ShowtimeScheduled, ShowtimeUpdated, ShowtimeCancelled, ImportRunApplied | Ingestion’s events, and Booking’s events for seats-left counts |
-| Booking | Seat inventory per showtime (seats, or a place count for free seating), holds, orders, payments through a provider interface, tickets, check-ins | MongoDB booking, Redis holds | SeatsHeld, HoldReleased, HoldExpired, BookingConfirmed, BookingCancelled, TicketCheckedIn | ShowtimeScheduled, ShowtimeCancelled |
-| Notification | Contact copies of users, delivery channels behind one interface (email and in-app now), templates per channel, delivery log, admin alert rules, the system log | MongoDB notification | None | UserRegistered, UserRoleChanged, BookingConfirmed, BookingCancelled, ImportRunApplied, AuditRecorded, dead-letter topics |
+| Booking | Seat inventory per showtime (seats, or a place count for free seating), holds, orders, payments through a provider interface, tickets, check-ins | MongoDB booking, Redis holds | SeatsHeld, HoldReleased, HoldExpired, BookingConfirmed, BookingCancelled, PaymentVoided, TicketCheckedIn | ShowtimeScheduled, ShowtimeUpdated, ShowtimeCancelled |
+| Notification | Contact copies of users, delivery channels behind one interface (email and in-app now), templates per channel, delivery log, admin alert rules, the system log | MongoDB notification | None | UserRegistered, UserRoleChanged, AccountEmailRequested, BookingConfirmed, BookingCancelled, PaymentVoided, ImportRunApplied, AuditRecorded, dead-letter topics |
 | Ingestion | Import schedule and runs, source adapters for elCinema, TMDB and the seed file | MongoDB ingestion | CinemaImported, MovieImported, ShowtimeImported, ImportRunFinished | None |
 
 Catalog owns what a screen looks like and what a seat costs; Booking owns whether a seat is free. ShowtimeScheduled carries the screen’s layout and prices, so Booking builds each showtime’s seat inventory without ever calling Catalog. Catalog keeps a seats-left count per showtime from Booking’s events, which powers “few seats left” and “sold out” in the showtime lists. Ingestion never writes to Catalog’s database: it publishes what it found, and Catalog decides what to keep. Every service also publishes AuditRecorded for the audit log, and Notification keeps those entries, with each import’s result and any dead-letter alerts, as the admins’ system log.
@@ -47,11 +47,12 @@ Catalog owns what a screen looks like and what a seat costs; Booking owns whethe
 | Topic | Key | Events | Producer | Consumers |
 | --- | --- | --- | --- | --- |
 | identity.user.v1 | userId | UserRegistered, UserRoleChanged | Identity | Notification |
+| identity.email.v1 | userId | AccountEmailRequested: confirm email, sign-up attempt on an existing account, reset password | Identity | Notification |
 | ingestion.catalog.v1 | source ID | CinemaImported, MovieImported, ShowtimeImported | Ingestion | Catalog |
 | ingestion.run.v1 | runId | ImportRunFinished: counts, source errors and how many items the run sent | Ingestion | Catalog |
 | catalog.showtime.v1 | showtimeId | ShowtimeScheduled, ShowtimeUpdated, ShowtimeCancelled | Catalog | Booking |
 | catalog.import.v1 | runId | ImportRunApplied: outcome (no changes, updated, needs review), counts, review items raised | Catalog | Notification |
-| booking.booking.v1 | showtimeId | SeatsHeld, HoldReleased, HoldExpired, BookingConfirmed, BookingCancelled, TicketCheckedIn | Booking | Notification, Catalog |
+| booking.booking.v1 | showtimeId | SeatsHeld, HoldReleased, HoldExpired, BookingConfirmed, BookingCancelled, PaymentVoided, TicketCheckedIn | Booking | Notification, Catalog |
 | system.audit.v1 | service | AuditRecorded | Every service | Notification |
 | \<topic>.dlq | same | Messages that failed 5 retries | Any consumer | Manual replay script; Notification for admin alerts |
 
@@ -59,6 +60,8 @@ Catalog owns what a screen looks like and what a seat costs; Booking owns whethe
 - **Ordering:** keying the showtime and booking topics by showtimeId keeps every change to one showtime’s seats in order on one partition.
 - **Delivery:** at least once. Producers write to an outbox collection in the same MongoDB transaction as the change, and a relay publishes it. Consumers record each eventId they handle under a unique index, so a repeat does nothing.
 - **Failures:** retry with backoff, then send to the topic’s dead-letter topic with the error attached.
+- **Account emails:** AccountEmailRequested can carry a one-time link, so identity.email.v1 has its own short retention, and the link is removed from the outbox once published and from any dead-letter copy.
+- **Audit events:** system.audit.v1 keeps its events until US-28 has loaded them into the system log.
 
 ### How a seat hold works
 
@@ -76,7 +79,7 @@ Catalog owns what a screen looks like and what a seat costs; Booking owns whethe
 Booking talks to payments through one PaymentProvider interface with two adapters, chosen by configuration (PAYMENT\_PROVIDER=mock or paymob).
 
 - **Mock provider (v1.0.0):** a small checkout page with “succeed” and “decline” buttons, which then calls Booking’s webhook with the same payload shape and HMAC signature scheme as Paymob’s transaction callback. Costs nothing and needs no account.
-- **Paymob adapter:** creates a payment through Paymob’s API and checks Paymob’s HMAC on the callback. Switched on if Paymob grants sandbox keys; their docs list business verification first, so this is uncertain.
+- **Paymob adapter:** creates a payment through Paymob’s API and checks Paymob’s HMAC on the callback. Switched on once a Paymob account gives us test keys. Their integration checklist grants the test environment at account creation, before the paperwork review ([Paymob docs](https://developers.paymob.com/paymob-docs/getting-started/integration-checklist)), but this is not confirmed until an account exists.
 - **Webhook endpoint:** POST /api/v1/payments/webhooks/{provider}, public, rejected with 401 unless the HMAC matches, handled once per transaction ID.
 - **Why it matters:** the swap needs no change outside the adapter, which is the point of the interface and a good design story for Egyptian recruiters who know Paymob.
 
@@ -109,7 +112,7 @@ Booking only publishes BookingConfirmed; it never knows how anyone is told. Noti
 - **Capabilities:** channels that can carry a QR image also implement SupportsAttachments; text-only channels aren’t forced to.
 - **Dispatcher:** picks the channels for each notification from the user’s preferences and the channels registered at startup, and records one delivery per channel, keyed by event ID and channel so a repeat sends nothing.
 - **How each principle shows:** rendering and sending are separate classes (single responsibility); channels are added, not edited (open/closed); every channel honours the same contract and idempotency rule (Liskov); attachments are a separate interface (interface segregation); the dispatcher depends on interfaces injected at startup (dependency inversion). Each gets a short ADR.
-- **Demo inbox:** the Messages screen in the app shows each user their in-app messages and a copy of every email sent to them, so a recruiter with a demo account sees the confirmation without access to Mailpit itself.
+- **Demo inbox:** the Messages screen in the app shows each user their in-app messages and a copy of every email sent to them, except those carrying a confirmation or reset link, so a recruiter with a demo account sees the confirmation without access to Mailpit itself.
 
 **Admin alerts and system log:** admin messages use the same InAppChannel and Dispatcher, with an AdminAlertPolicy deciding what is worth an alert. Only ImportRunApplied (one message per run), dead-letter messages (one alert per topic per hour), a reused refresh token and 10 or more lockouts in 15 minutes raise one. Everything else that arrives on system.audit.v1 is only written to the system log, an append-only collection that admins can read and nobody can edit. Notification learns who the admins are from UserRegistered and UserRoleChanged, so it never calls Identity. An email or WhatsApp alert for a failed run can be added later as another channel, with no change to the rules.
 

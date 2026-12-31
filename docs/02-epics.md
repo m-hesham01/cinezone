@@ -1,6 +1,8 @@
 ## Epics and user stories
 
-Each story becomes one GitHub issue, and each Given/When/Then scenario becomes one Cucumber acceptance test that runs in CI against the full stack. Cinema and movie names below are made up.
+Each story becomes one GitHub issue, and each Given/When/Then scenario becomes one Cucumber acceptance test that runs in CI against the full stack. Cinema and movie names below are made up, and the people are example users.
+
+A scenario sits with the story that makes it testable, so every story can be finished in its own sprint.
 
 ### E1 Accounts and access
 
@@ -22,7 +24,15 @@ Scenario: Registering an email that already exists reveals nothing
   Then they see the same "Check your email to finish signing up" message, in about the same time
   And no second account is created
   And the real owner gets an email saying someone tried to sign up with their address
+
+Scenario: The confirmation link works once
+  Given Layla has an unused confirmation link that hasn't expired
+  When she opens it
+  Then her email is confirmed and she can sign in
+  And opening the same link again shows the same generic message as an expired or made-up link
 ```
+
+This story also brings the first slice of the Notification service: the Dispatcher, EmailChannel and SmtpEmailSender, sending to Mailpit. US-19 builds on it.
 
 **US-02 Sign in and stay signed in.** As a user, I want to stay signed in on my phone so that I don’t log in before every booking.
 
@@ -43,6 +53,28 @@ Scenario: Wrong password and unknown email look the same
   When someone signs in with a wrong password for a real account
   And someone signs in with an email that has no account
   Then both get "Email or password is incorrect" with the same status and about the same response time
+
+Scenario: Signing out ends the session
+  Given Layla is signed in on her phone
+  When she signs out
+  Then that session's refresh token no longer works
+  And her sessions on other devices stay signed in
+```
+
+**US-30 Reset a forgotten password.** As a user, I want to reset my password by email so that forgetting it doesn’t cost me my account. (Should)
+
+```gherkin
+Scenario: Asking for a reset reveals nothing
+  When someone asks to reset the password for an email, whether or not it has an account
+  Then they see the same "If that email has an account, we've sent a link" message, in about the same time
+  And only a real account gets an email
+
+Scenario: The reset link works once
+  Given Layla has an unused reset link that hasn't expired
+  When she sets a new valid password with it
+  Then she can sign in with the new password only
+  And every session she had is revoked
+  And the link no longer works
 ```
 
 **US-03 Roles and permissions.** As the product owner, I want three fixed roles (moviegoer, usher, admin) mapped to permissions and checked at every layer, so that one missed check never exposes anything. The map and the layers are set out under Security.
@@ -53,19 +85,9 @@ Scenario: Admin routes don't exist for anyone else
   When she calls any admin endpoint
   Then she gets 404 with exactly the same body as a route that doesn't exist
 
-Scenario: Other people's bookings don't exist for you
-  Given Omar has a hold and a ticket
-  When Layla asks for Omar's hold or ticket by its ID
-  Then she gets 404, the same as for an ID that was never used
-
-Scenario: Ushers only scan at their own cinema
-  Given Nour is an usher at "Nile Cinema Zamalek"
-  When she scans a ticket for another cinema
-  Then the app shows "Not valid here" and nothing else about the ticket
-
 Scenario: A service checks again even if the gateway is skipped
   Given a moviegoer's valid token
-  When a request to cancel a showtime reaches the catalog service directly, without the gateway
+  When a request to an admin-only route reaches a service directly, without the gateway
   Then the service checks the token and the permission itself
   And answers 404 without changing anything
 
@@ -75,8 +97,8 @@ Scenario: The app only shows what a role can use
   Then no admin or usher screens, tabs or links appear
 
 Scenario: A service can only reach its own data
-  Given the booking service's database user
-  When it tries to read the catalog database
+  Given the notification service's database user
+  When it tries to read the identity database
   Then MongoDB refuses the read
 
 Scenario: Every route declares a permission
@@ -85,11 +107,15 @@ Scenario: Every route declares a permission
   Then the build fails
 ```
 
+No real admin route exists yet in S1, so the admin scenarios run in CI against a probe route that is registered only in test builds. From US-21 on they run against real admin routes. The ownership and cinema checks sit with the stories that bring the data: US-11 for holds, US-17 for tickets and US-20 for ushers.
+
+This story starts the dummy-user script with a few users per role, which is how admins and ushers are created in v1.0. EN-06 grows it to hundreds.
+
 **EN-07 Security baseline.** As the product owner, I want the same protections on every service from the first sprint, so that no endpoint is ever shipped unguarded.
 
 ```gherkin
 Scenario: Query operators in a request are refused
-  When someone signs in with the email {"$ne": null}
+  When any endpoint that takes input receives {"$ne": null} where it expects text
   Then the request fails validation with a generic 400
   And no database query runs with that value
 
@@ -98,12 +124,6 @@ Scenario: Server errors give nothing away
   When the response reaches the caller
   Then it holds only a generic message and the request ID
   And no stack trace, library version or internal host name
-
-Scenario: Repeated failed sign-ins are slowed down
-  Given 5 failed sign-ins for one account within 15 minutes
-  When another attempt arrives
-  Then it is delayed or refused with the same generic message
-  And the lockout is written to the audit log
 
 Scenario: Security headers on every response
   When any API or web response is served
@@ -136,9 +156,11 @@ Scenario: Showtimes on one screen can't overlap
 Scenario: No screen fits
   Given every IMAX screen at "Nile Cinema Zamalek" is busy at 21:00
   When the import brings another 21:00 IMAX showtime
-  Then that showtime is not bookable and is flagged for the admin
-  And it goes to the review queue and is counted in that run's summary
+  Then that showtime is not bookable
+  And an open review item is recorded for it
 ```
+
+Catalog records review items from this story on, for US-21 and US-22 too. US-26 counts them in the run’s message, and US-27 adds the queue where an admin works through them.
 
 **US-05 Cancel a showtime.** As an admin, I want to cancel a showtime so that ticket holders are told before they travel. (Should)
 
@@ -149,6 +171,11 @@ Scenario: Cancelling notifies every ticket holder
   Then all 3 bookings become cancelled
   And each ticket holder gets a cancellation email
   And the showtime no longer accepts holds
+
+Scenario: Only an admin can cancel, even without the gateway
+  Given a moviegoer's valid token
+  When a request to cancel a showtime reaches the catalog service directly
+  Then it answers 404 and the showtime is unchanged
 ```
 
 ### E3 Discovery
@@ -212,6 +239,12 @@ Scenario: Hold limit
   Given Layla holds 6 seats for a showtime
   When she tries to hold one more
   Then the request fails with 422 and she still holds 6
+
+Scenario: Other people's holds don't exist for you
+  Given Omar has an active hold
+  When Layla tries to change or release Omar's hold by its ID
+  Then she gets 404, the same as for an ID that was never used
+  And Omar's hold is unchanged
 ```
 
 **US-12 Holds expire.** As a cinema, I want unpaid holds to release on their own so that seats go back on sale.
@@ -312,11 +345,27 @@ Scenario: Payment succeeds after the hold expired
   Given Layla's hold on G-7 expired and G-7 was then sold to Omar
   When the provider's signed webhook for Layla's payment arrives
   Then her payment is voided through the provider and no ticket is issued
-  And she gets a message that the seats were released and the payment voided
+  And a PaymentVoided event is published
+  And she gets an email that the seats were released and the payment voided
   And if G-7 had still been free, it would have been booked for her instead
 ```
 
+From US-19 on, the same message also appears in her Messages screen.
+
 **US-17 QR tickets.** As a moviegoer, I want one QR ticket per seat so that each friend can get in.
+
+```gherkin
+Scenario: One ticket per seat
+  Given Layla's booking for G-7 and G-8 is confirmed
+  When she opens it
+  Then she sees two tickets, each with its own signed QR code
+
+Scenario: Other people's tickets don't exist for you
+  Given Omar has a ticket
+  When Layla lists her tickets or tries Omar's ticket ID anywhere the API takes one
+  Then nothing of Omar's is returned
+  And his ticket ID answers 404, the same as an ID that was never used
+```
 
 **US-18 Your Tickets tab.** As a moviegoer, I want in-progress, upcoming and past bookings in one tab, with upcoming tickets readable offline.
 
@@ -351,7 +400,7 @@ Scenario: A failing channel doesn't block the others
   And the email is retried and recorded as pending
 ```
 
-**US-25 Messages screen.** As a moviegoer, I want one screen with every message CineZone sent me, including email copies, so that I can find a confirmation without leaving the app. It doubles as the demo inbox.
+**US-25 Messages screen.** As a moviegoer, I want one screen with every message CineZone sent me, including email copies, so that I can find a confirmation without leaving the app. It doubles as the demo inbox. Emails that carry a confirmation or reset link are the one exception: they are never copied here.
 
 ### E7 Entry
 
@@ -367,6 +416,11 @@ Scenario: A ticket works once
 Scenario: Wrong screen
   When Nour scans that ticket at Screen 5
   Then the app shows "This ticket is for Screen 3"
+
+Scenario: Ushers only scan at their own cinema
+  Given Nour is an usher at "Nile Cinema Zamalek"
+  When she scans a ticket for another cinema
+  Then the app shows "Not valid here" and nothing else about the ticket
 ```
 
 ### E9 Data import and admin
@@ -501,10 +555,24 @@ Scenario: The log can't be edited
 
 These have no end user, but each has acceptance criteria of its own.
 
-- **EN-01 Walking skeleton:** monorepo, gateway and one service, CI green, deployed to staging on Day 2.
-- **EN-02 Messaging foundation:** shared event envelope and schemas, transactional outbox, idempotent consumers, dead-letter topics.
+- **EN-01 Walking skeleton:** monorepo, gateway and one service, CI green, deployed to staging on Day 1.
+- **EN-02 Messaging foundation:** shared event envelope and schemas, transactional outbox, idempotent consumers, dead-letter topics. Audit events are published from S1; until US-28 stores them, scenarios that mention the audit log check system.audit.v1, which keeps its events long enough for US-28 to load them.
 - **EN-03 Observability:** structured JSON logs, request IDs across services and Kafka, health and readiness endpoints, basic metrics.
-- **EN-04 Rate limiting:** per user and per IP at the gateway, backed by Redis, with tighter limits and growing delays on sign-in, registration and hold creation.
+- **EN-04 Rate limiting and sign-in lockout:** per user and per IP at the gateway, backed by Redis, with tighter limits and growing delays on sign-in, registration, password reset and hold creation.
+
+  ```gherkin
+  Scenario: Repeated failed sign-ins are slowed down
+    Given 5 failed sign-ins for one account within 15 minutes
+    When another attempt arrives
+    Then it is delayed or refused with the same generic message
+    And the lockout is written to the audit log
+  ```
+
 - **EN-05 Seat contention load test:** k6 script with 200 virtual users racing for 50 seats, asserting zero double bookings, plus a free-seating run where 200 users race for 50 places and no more than 50 tickets are sold.
-- **EN-06 Seat templates and seed file:** a seat layout template per format, a price table per format, and a small seed file of cinemas, movies and showtimes used in tests and whenever the import can’t run.
+- **EN-06 Seat templates and seed file:** a seat layout template per format, a price table per format, and a small seed file of cinemas, movies and showtimes used in tests and whenever the import can’t run. It also grows the dummy-user script from US-03 to hundreds of moviegoers, ushers and admins:
+  - The counts per role are configurable, and running it again creates no duplicates.
+  - It creates users through Identity’s own use cases, so passwords are hashed and UserRegistered is published as for any other user. Notification then knows who the admins are.
+  - Users start with a confirmed email, on example.com addresses that belong to nobody.
+  - Each usher belongs to a cinema from the seed file.
+  - Passwords come from the environment’s secrets, never from the repo. The one exception is the demo moviegoer accounts, whose logins are published in the README on purpose.
 - **SP-01 Import spike (half a day):** map elCinema’s pages and TMDB’s API to our model, list what’s missing, and record the result as an ADR before writing the importer.

@@ -13,7 +13,9 @@
 
 | Method and path | Service | Who |
 | --- | --- | --- |
-| POST /auth/register, POST /auth/login, POST /auth/refresh | Identity | Anyone |
+| POST /auth/register, POST /auth/confirm-email, POST /auth/login, POST /auth/refresh | Identity | Anyone |
+| POST /auth/logout | Identity | Holder of the session’s refresh token |
+| POST /auth/password-reset, POST /auth/password-reset/confirm | Identity | Anyone; the second needs the emailed token |
 | GET /movies/now-showing | Catalog | Anyone |
 | GET /movies/{movieId}/showtimes?cinemaId=&format=&date= | Catalog | Anyone |
 | GET /cinemas?near=lat,lng&city=&q= | Catalog | Anyone |

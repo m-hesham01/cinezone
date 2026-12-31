@@ -14,6 +14,8 @@
 
 **Decided:**
 
+- Admins and ushers are created by a script that fills the database with hundreds of dummy users across the three roles, not by an admin screen.
+- The live demo is public, with no password in front of it: it is linked from Mohamed’s GitHub and portfolio so recruiters can open and use it. They browse freely and book with ready-made moviegoer accounts from that script, listed in the README. Email stays in Mailpit for v1.0.0; sign-up with real email, possibly through Resend, is for a later release.
 - Product: CineZone, a cinema booking app with reserved seats, and free seating where a cinema uses it, across Egyptian cinemas, shown under made-up names, with Standard, IMAX, 4DX and Premium screens.
 - Data: cinemas, formats, movies and showtimes imported from elCinema.com every Wednesday (11:00 and 17:00 Cairo time, plus a Sunday showtimes refresh), movie details from TMDB, through a swappable source adapter; a light admin portal to rename cinemas, move pins, add or hide movies, cancel showtimes and set free seating; admins get one message per import run, a review queue for what it couldn’t settle, and a system log.
 - Notifications: channel interfaces following SOLID, with email (to a demo inbox in v1.0) and in-app messages now, open to SMS and WhatsApp later without changing Booking.

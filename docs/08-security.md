@@ -21,7 +21,8 @@ CineZone follows least-information disclosure and defense in depth: every layer 
 
 - **Responses:** 404 for anything the caller isn’t allowed to see, identical to a real 404; 401 only for a missing or expired token. Sign-in says “Email or password is incorrect” either way, and sign-up and password reset answer the same whether or not the email exists, with a dummy hash so the timing matches.
 - **Passwords:** argon2id, which salts every hash; at least 10 characters; common and breached passwords refused using a bundled list.
-- **Tokens:** access tokens last 15 minutes and are signed with a private key; refresh tokens are random, stored hashed, rotated on every use, and reuse revokes the whole session. The app keeps them in secure storage on phones and in httpOnly cookies on web.
+- **Tokens:** access tokens last 15 minutes and are signed with a private key; refresh tokens are random, stored hashed, rotated on every use, and reuse revokes the whole session. The app keeps them in secure storage on phones and in httpOnly cookies on web. Signing out revokes that session.
+- **Emailed links:** confirmation and reset tokens are random, stored hashed, short-lived and single-use. They are never logged or copied to the Messages screen, and a password reset revokes every session.
 - **Input:** strict zod schemas on every body, query and path parameter; request size limits; no raw query building. There’s no SQL in this project; anywhere SQL appears, queries are parameterised.
 - **Output:** imported and user-supplied text is escaped; error bodies hold no stack traces, versions or internal host names.
 - **Headers and CORS:** helmet on every service, a content security policy for the web build, CORS limited to CineZone’s own origins.
@@ -48,4 +49,4 @@ Three fixed roles map to permissions in one shared package, packages/authz, whic
 3. **Service:** verifies the token again, checks the permission, then puts ownership or cinema scope into the database query itself, so a missed check finds nothing rather than someone else’s data.
 4. **Database:** each service has its own MongoDB user with access to its own database only, collections have schema validation, and Redis has one user per service.
 
-Every route must declare its permission, and a test fails the build if one doesn’t. Denials answer 404, as everywhere else. A role editor screen and per-field permissions are out of scope.
+Every route must declare its permission, and a test fails the build if one doesn’t. Denials answer 404, as everywhere else. A role editor screen and per-field permissions are out of scope: in v1.0 admins and ushers are created by the dummy-user script (US-03, EN-06), and no route can grant a role. Admin passwords are never published with the demo.
