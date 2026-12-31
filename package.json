@@ -1,0 +1,43 @@
+{
+  "name": "cinezone",
+  "private": true,
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky"
+  },
+  "commitlint": {
+    "extends": [
+      "@commitlint/config-conventional"
+    ]
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@eslint/js": "^10.0.1",
+    "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.20.8",
+    "@types/supertest": "^7.2.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "husky": "^9.1.7",
+    "jest": "^30.5.2",
+    "prettier": "^3.10.3",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.16",
+    "tsx": "^4.23.18",
+    "turbo": "^2.11.18",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.79.0"
+  }
+}

@@ -1,0 +1,7 @@
+packages:
+  - services/*
+
+# Install scripts are refused unless listed as true.
+allowBuilds:
+  '@parcel/watcher': false
+  esbuild: false
