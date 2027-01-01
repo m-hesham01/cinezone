@@ -21,7 +21,9 @@ runs:
         set: |
           gateway.cache-from=type=gha,scope=ci-gateway
           identity.cache-from=type=gha,scope=ci-identity
+          notification.cache-from=type=gha,scope=ci-notification
           web.cache-from=type=gha,scope=ci-web
           ${{ (github.workflow == 'CI' && github.ref == 'refs/heads/main') && 'gateway.cache-to=type=gha,mode=max,scope=ci-gateway' || '' }}
           ${{ (github.workflow == 'CI' && github.ref == 'refs/heads/main') && 'identity.cache-to=type=gha,mode=max,scope=ci-identity' || '' }}
+          ${{ (github.workflow == 'CI' && github.ref == 'refs/heads/main') && 'notification.cache-to=type=gha,mode=max,scope=ci-notification' || '' }}
           ${{ (github.workflow == 'CI' && github.ref == 'refs/heads/main') && 'web.cache-to=type=gha,mode=max,scope=ci-web' || '' }}

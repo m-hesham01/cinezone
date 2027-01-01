@@ -87,7 +87,7 @@ jobs:
       # Handed over as a file, so the job that runs the tests can't publish images itself.
       - name: Keep the tested images for the deploy
         if: github.event_name == 'push'
-        run: docker save cinezone-gateway cinezone-identity cinezone-web | zstd -T0 > images.tar.zst
+        run: docker save cinezone-gateway cinezone-identity cinezone-notification cinezone-web | zstd -T0 > images.tar.zst
       - if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:

@@ -65,3 +65,19 @@ export async function waitUntil(condition: () => boolean | Promise<boolean>) {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
+
+/** A mail server that delivers nothing and lists what it was sent. */
+export async function startMailpit() {
+  const container = await new GenericContainer(findImage('axllent/mailpit'))
+    .withExposedPorts(1025, 8025)
+    .withWaitStrategy(Wait.forHttp('/readyz', 8025))
+    .start();
+  const host = container.getHost();
+  const searchUrl = `http://${host}:${container.getMappedPort(8025)}/api/v1/search`;
+  const findEmails = async (to: string) => {
+    const response = await fetch(`${searchUrl}?${new URLSearchParams({ query: `to:"${to}"` })}`);
+    const { messages } = (await response.json()) as { messages: { ID: string; Subject: string }[] };
+    return messages;
+  };
+  return { container, host, smtpPort: container.getMappedPort(1025), findEmails };
+}

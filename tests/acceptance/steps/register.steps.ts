@@ -75,3 +75,42 @@ Then('the answer is a generic 400', function (this: RegisterWorld) {
   assert.equal(this.answer.status, 400);
   assert.equal(this.answer.body.code, 'INVALID_REQUEST');
 });
+
+const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
+const EMAIL_WAIT_MS = 15_000;
+
+/** Emails arrive a moment after the answer, so this keeps looking for a while. */
+async function waitForEmail(to: string, subject: string): Promise<string> {
+  const query = new URLSearchParams({ query: `to:"${to}" subject:"${subject}"` });
+  const deadline = Date.now() + EMAIL_WAIT_MS;
+  while (Date.now() < deadline) {
+    const search = await fetch(`${MAILPIT_URL}/api/v1/search?${query}`);
+    const { messages } = (await search.json()) as { messages: { ID: string }[] };
+    const [email] = messages;
+    if (email) {
+      const response = await fetch(`${MAILPIT_URL}/api/v1/message/${email.ID}`);
+      const { Text: text } = (await response.json()) as { Text: string };
+      return text;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`No email "${subject}" arrived`);
+}
+
+Then(
+  'a confirmation link reaches her inbox',
+  { timeout: EMAIL_WAIT_MS + 5000 },
+  async function (this: RegisterWorld) {
+    const text = await waitForEmail(this.email, 'Confirm your email');
+    assert.match(text, /\/confirm-email#[\w-]{43}/);
+  },
+);
+
+Then(
+  'she gets an email saying someone tried to sign up with her address',
+  { timeout: EMAIL_WAIT_MS + 5000 },
+  async function (this: RegisterWorld) {
+    const text = await waitForEmail(this.email, 'Someone tried to sign up');
+    assert.doesNotMatch(text, /http/);
+  },
+);

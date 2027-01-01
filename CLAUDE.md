@@ -66,8 +66,8 @@ Check with Mohamed before adding a new service, a dependency outside the stack i
 Run these from the repo root:
 
 - `pnpm install` once after cloning. It also sets up the commit message hook.
-- `pnpm stack:data` starts MongoDB and Kafka in Docker, which `pnpm dev` needs.
-- `pnpm dev` starts the gateway on port 4000 and identity on 4001. Check http://localhost:4000/api/v1/health.
+- `pnpm stack:data` starts MongoDB, Kafka and the test inbox (http://localhost:8025) in Docker, which `pnpm dev` needs.
+- `pnpm dev` starts the gateway on port 4000 and identity on 4001 and notification on 4004. Check http://localhost:4000/api/v1/health.
 - `pnpm stack:up` builds and starts everything in Docker: the web app on http://localhost:8080, the services, MongoDB, Redis and Kafka. `pnpm stack:down` stops it and keeps the data. It uses port 4000 too, so stop `pnpm dev` first.
 - `pnpm app` starts the Expo app on http://localhost:8081. Scan its QR code with Expo Go to open it on a phone on the same Wi-Fi. A phone needs the gateway from `pnpm dev`, because the Docker stack only answers this computer.
 - `pnpm test`, `pnpm typecheck` and `pnpm build` run through Turborepo. For one service, add a filter, for example `pnpm test --filter=@cinezone/gateway`.
