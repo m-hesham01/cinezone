@@ -7,7 +7,8 @@ import { HttpServiceProbe } from './infrastructure/http-service-probe';
 const logger = pino({ name: 'gateway' });
 const config = loadConfig(process.env);
 const identityProbe = new HttpServiceProbe(config.IDENTITY_URL, config.HEALTH_TIMEOUT_MS);
-const app = createApp(new CheckHealth([identityProbe]), config.WEB_ORIGINS);
+const checkHealth = new CheckHealth([identityProbe]);
+const app = createApp({ checkHealth, logger, webOrigins: config.WEB_ORIGINS });
 
 app.listen(config.PORT, (error) => {
   if (error) throw error;

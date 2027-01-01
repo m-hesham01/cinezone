@@ -1,12 +1,13 @@
-import express, { type Express } from 'express';
+import { createHttpApp, type ErrorLogger } from '@cinezone/http';
+import { Router, type Express } from 'express';
 
-export function createApp(): Express {
-  const app = express();
-  app.disable('x-powered-by');
+export function createApp(logger: ErrorLogger): Express {
+  const routes = Router();
 
-  app.get('/health', (_req, res) => {
+  routes.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
 
+  const app = createHttpApp({ logger, requestIds: 'forwarded', routes });
   return app;
 }

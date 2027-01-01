@@ -31,7 +31,8 @@ describe('GET /api/v1/health', () => {
 
   function callGateway() {
     const probe = new HttpServiceProbe(serviceUrl, TIMEOUT_MS);
-    const app = createApp(new CheckHealth([probe]), [WEB_ORIGIN]);
+    const checkHealth = new CheckHealth([probe]);
+    const app = createApp({ checkHealth, logger: { error: jest.fn() }, webOrigins: [WEB_ORIGIN] });
     const response = request(app).get('/api/v1/health');
     return response;
   }

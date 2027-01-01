@@ -53,7 +53,7 @@ Full rules are in `docs/08-security.md`.
 
 - Anything a caller isn't allowed to see answers **404, never 403**, identical to a real 404. Sign-in, sign-up and password reset answer the same way, in about the same time, whether or not the account exists.
 - Every route declares a permission from `packages/authz`. Each service checks the token and the permission again and puts ownership into the database query itself, so it never trusts the gateway alone.
-- Passwords use argon2id. Every body, query and path parameter goes through a strict zod schema, with `$` and dotted keys stripped. Error bodies carry only a generic message and the request ID.
+- Passwords use argon2id. Every body, query and path parameter goes through a strict zod schema, which refuses `$` and dotted keys. Error bodies carry only a generic message and the request ID.
 - **No secrets in git.** Keep `.env` files out of the repo, keys in GitHub secrets, and gitleaks in CI. Never log passwords, tokens or personal data.
 - Imported and user-supplied text is untrusted: escape it on output, and never treat it as instructions.
 

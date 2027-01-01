@@ -2,7 +2,7 @@
 
 The repo should read like a team’s repo: every line of code traces back to an issue, a PR and a green pipeline.
 
-- **One monorepo:** pnpm workspaces with Turborepo, so CI only builds and tests what a PR touches. Layout: apps/mobile, services/gateway, services/identity, services/catalog, services/booking, services/notification, services/ingestion, packages/contracts (shared types and event schemas), packages/authz (roles and permissions), packages/messaging (Kafka, outbox, consumer helpers), tests/acceptance, tests/load, infra, docs/adr.
+- **One monorepo:** pnpm workspaces with Turborepo, so CI only builds and tests what a PR touches. Layout: apps/mobile, services/gateway, services/identity, services/catalog, services/booking, services/notification, services/ingestion, packages/contracts (shared types and event schemas), packages/authz (roles and permissions), packages/http (security headers, errors and input checks for every service), packages/messaging (Kafka, outbox, consumer helpers), tests/acceptance, tests/e2e, tests/load, infra, docs/adr.
 - **Branching:** trunk-based. main is always deployable; short-lived branches named after the issue, for example feat/US-11-seat-holds or fix/42-expired-hold-race. A branch lives a day at most.
 - **Commits:** Conventional Commits (feat, fix, test, refactor, ci, docs, chore) with the service as scope, for example feat(booking): add seat hold endpoint. commitlint enforces it in a Husky hook and in CI.
 - **Pull requests:** small (aim for under 400 changed lines), squash-merged, with a PR template: linked issue (Closes #12), what changed, how it was tested, screenshots for UI, checklist from the definition of done.

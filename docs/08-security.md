@@ -9,7 +9,7 @@ CineZone follows least-information disclosure and defense in depth: every layer 
 | Account takeover | Credential stuffing on sign-in | argon2id hashes, generic errors, rate limits and lockout, short access tokens, refresh rotation with reuse detection |
 | Account and route discovery | Probing sign-up, sign-in or /admin to learn what exists | Identical answers and timing for known and unknown emails; 404 for anything the caller can’t see |
 | Reading other people’s data | Changing a hold or ticket ID in a request | Every query scoped to the caller; random UUIDs, not counting numbers; ownership tests on every endpoint |
-| Injection | {“$ne”: null} in a sign-in body; a script hidden in an imported cinema name | Strict zod schemas, $ and dotted keys stripped, Mongoose filter sanitising, imported text treated as untrusted and escaped on output |
+| Injection | {“$ne”: null} in a sign-in body; a script hidden in an imported cinema name | Strict zod schemas that refuse $ and dotted keys, Mongoose filter sanitising, imported text treated as untrusted and escaped on output |
 | Seat hoarding by bots | Holding many seats to block sales | One active hold per user, 6-seat cap, per-user and per-IP limits on holds |
 | Payment forgery | A fake “payment succeeded” webhook | HMAC signature check, amount checked against the order, idempotency |
 | Ticket forgery or reuse | A screenshot of someone’s QR | Signed QR codes, single-use check-in, screen and time window |
