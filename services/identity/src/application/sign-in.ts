@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AuditRecorded, createEvent, type OutgoingEvent } from '@cinezone/contracts';
-import { createToken, hashToken } from '../domain/one-time-token';
-import type { RefreshToken } from '../domain/refresh-token';
+import { createRefreshToken, type RefreshToken } from '../domain/refresh-token';
 import { normalizeEmail, type User } from '../domain/user';
-
-const MS_PER_DAY = 86_400_000;
 
 export interface AccountFinder {
   findByEmail(email: string): Promise<User | null>;
@@ -59,8 +56,7 @@ export class SignIn {
     const user = await this.findOwner(email, password);
     if (!user) return null;
 
-    const refreshToken = createToken();
-    await this.startSession(user.id, refreshToken, correlationId);
+    const refreshToken = await this.startSession(user.id, correlationId);
     const accessToken = await this.ports.accessTokens.sign(user);
     return { accessToken, refreshToken };
   }
@@ -76,17 +72,12 @@ export class SignIn {
     return owner;
   }
 
-  private async startSession(userId: string, token: string, correlationId: string): Promise<void> {
-    const now = new Date();
-    const firstToken: RefreshToken = {
-      tokenHash: hashToken(token),
-      sessionId: randomUUID(),
-      userId,
-      expiresAt: new Date(now.getTime() + this.settings.refreshTokenDays * MS_PER_DAY),
-      usedAt: null,
-    };
+  private async startSession(userId: string, correlationId: string): Promise<string> {
+    const { token, saved } = createRefreshToken(this.settings.refreshTokenDays);
+    const firstToken = { ...saved, sessionId: randomUUID(), userId, usedAt: null };
     const data = { kind: 'sign-in', summary: 'Signed in', actorId: userId };
     const event = createEvent(AuditRecorded, { producer: 'identity', correlationId, data });
     await this.ports.sessions.start(firstToken, { topic: AuditRecorded.topic, key: userId, event });
+    return token;
   }
 }

@@ -19,17 +19,17 @@ export interface Answer {
   durationMs: number;
 }
 
-export async function post(path: string, input: object): Promise<Answer> {
+export async function post(path: string, input: object, cookie?: string): Promise<Answer> {
   const startedAt = performance.now();
   const response = await fetch(`${API_URL}/api/v1/auth/${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
     body: JSON.stringify(input),
   });
   const body = (await response.json()) as Answer['body'];
   const durationMs = performance.now() - startedAt;
-  const cookie = response.headers.get('set-cookie');
-  return { status: response.status, body, cookie, durationMs };
+  const setCookie = response.headers.get('set-cookie');
+  return { status: response.status, body, cookie: setCookie, durationMs };
 }
 
 export const register = (email: string, password: string) => post('register', { email, password });

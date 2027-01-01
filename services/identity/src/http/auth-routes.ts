@@ -3,9 +3,12 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { ConfirmEmail } from '../application/confirm-email';
 import type { RegisterUser } from '../application/register-user';
-import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './limits';
-
-const MAX_TOKEN_LENGTH = 128;
+import {
+  MAX_EMAIL_LENGTH,
+  MAX_PASSWORD_LENGTH,
+  MAX_TOKEN_LENGTH,
+  MIN_PASSWORD_LENGTH,
+} from './limits';
 
 /** The same for a used, expired or made-up link, so nobody learns which links exist. */
 const linkNotValid = () =>

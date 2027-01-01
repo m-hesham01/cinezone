@@ -1,7 +1,9 @@
 import request from 'supertest';
 import type { ConfirmEmail } from '../src/application/confirm-email';
 import type { RegisterUser } from '../src/application/register-user';
+import type { RefreshSession } from '../src/application/refresh-session';
 import type { SignIn } from '../src/application/sign-in';
+import type { SignOut } from '../src/application/sign-out';
 import { createApp } from '../src/http/app';
 
 const execute = jest.fn(async () => {});
@@ -9,12 +11,18 @@ const confirm = jest.fn(async (token: string) => token === 'unused');
 const signIn = jest.fn(async ({ password }: { password: string }) =>
   password === 'right' ? { accessToken: 'access', refreshToken: 'refresh' } : null,
 );
+const refresh = jest.fn(async ({ refreshToken }: { refreshToken: string }) =>
+  refreshToken === 'unused' ? { accessToken: 'access', refreshToken: 'next' } : null,
+);
+const signOut = jest.fn(async () => {});
 const app = createApp({
   logger: { error: jest.fn() },
   health: { check: async () => {}, timeoutMs: 1000 },
   registerUser: { execute } as unknown as RegisterUser,
   confirmEmail: { execute: confirm } as unknown as ConfirmEmail,
   signIn: { execute: signIn } as unknown as SignIn,
+  refreshSession: { execute: refresh } as unknown as RefreshSession,
+  signOut: { execute: signOut } as unknown as SignOut,
   accessTokenSeconds: 900,
   refreshTokenDays: 7,
 });
@@ -129,4 +137,50 @@ describe('POST /auth/login', () => {
       expect(signIn).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('POST /auth/refresh', () => {
+  const ask = () => request(app).post('/auth/refresh');
+  const CLEARED = [
+    expect.stringMatching(/^refresh_token=; Path=\/api\/v1\/auth; Expires=Thu, 01 Jan/),
+  ];
+
+  it('answers a cookie with a cookie, and never in the body', async () => {
+    const response = await ask().set('Cookie', 'theme=dark; refresh_token=unused').send({});
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ accessToken: 'access', expiresInSeconds: 900 });
+    expect(response.headers['set-cookie']).toEqual([
+      expect.stringMatching(/^refresh_token=next;.*HttpOnly; Secure; SameSite=Strict$/),
+    ]);
+  });
+
+  it('answers a phone in the body', async () => {
+    const response = await ask().send({ refreshToken: 'unused' });
+
+    expect(response.body).toMatchObject({ refreshToken: 'next' });
+    expect(response.headers).not.toHaveProperty('set-cookie');
+  });
+
+  it.each(['refresh_token=used', 'other=1', ''])(
+    'asks to sign in again and clears the cookie for "%s"',
+    async (cookie) => {
+      const response = await ask().set('Cookie', cookie).send({});
+
+      expect(response.status).toBe(401);
+      expect(response.body).toMatchObject({ code: 'SESSION_ENDED' });
+      expect(response.headers['set-cookie']).toEqual(CLEARED);
+    },
+  );
+
+  it('signs out the session in the cookie, and answers the same without one', async () => {
+    const out = () => request(app).post('/auth/logout');
+    const withCookie = await out().set('Cookie', 'refresh_token=unused').send({});
+    const without = await out().send({});
+
+    expect(signOut.mock.calls).toEqual([['unused']]);
+    expect(withCookie.headers['set-cookie']).toEqual(CLEARED);
+    expect(without.status).toBe(200);
+    expect(without.body).toEqual(withCookie.body);
+  });
 });
