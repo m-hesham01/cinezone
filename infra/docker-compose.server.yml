@@ -24,6 +24,7 @@ services:
     restart: unless-stopped
     environment:
       MONGO_URL: ${IDENTITY_MONGO_URL:?}
+      ACCESS_TOKEN_KEY: ${ACCESS_TOKEN_KEY:?}
       APP_URL: https://${SITE_HOST:?}
     depends_on: !override
       kafka: { condition: service_healthy }

@@ -7,7 +7,8 @@ export interface ServiceCall {
 
 export interface ServiceAnswer {
   status: number;
-  contentType: string;
+  /** Only the headers a service may set through the gateway. */
+  headers: Record<string, string>;
   body: string;
 }
 

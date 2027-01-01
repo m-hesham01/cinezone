@@ -21,6 +21,7 @@ export const health = defineRoute({
 export const FORWARDED_ROUTES = [
   { service: 'identity', method: 'post', path: '/auth/register' },
   { service: 'identity', method: 'post', path: '/auth/confirm-email' },
+  { service: 'identity', method: 'post', path: '/auth/login' },
 ] as const;
 
 export type ForwardedService = (typeof FORWARDED_ROUTES)[number]['service'];
