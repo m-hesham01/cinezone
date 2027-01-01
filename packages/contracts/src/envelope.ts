@@ -39,6 +39,10 @@ export interface EventDefinition<Schema extends z.ZodType = z.ZodType> {
   version: number;
   topic: string;
   data: Schema;
+  /** How long Kafka keeps the topic's events, when that should be shorter than its default. */
+  retentionHours?: number;
+  /** Fields of the data that are removed before a failed event is set aside. */
+  secretFields?: readonly string[];
 }
 
 export function defineEvent<Schema extends z.ZodType>(

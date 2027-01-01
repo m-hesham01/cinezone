@@ -19,4 +19,4 @@ Events arrive at least once (ADR 0003), so every consumer will sometimes see the
 - Handlers must make their changes through the session they are given. Anything else, such as sending an email, can happen twice.
 - Retries hold up later events in the same partition, so the total delay must stay well under Kafka's 5-minute limit between polls.
 - Records of handled events are kept, because replaying an old topic must not repeat its effects.
-- A dead-letter copy contains the original event. `AccountEmailRequested` will need its one-time link removed first, when US-01 adds it.
+- A dead-letter copy contains the original event, without the fields its definition lists as secret, such as the one-time link in `AccountEmailRequested`. Such an email can't be replayed; the person asks for a new one.
