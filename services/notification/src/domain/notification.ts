@@ -4,4 +4,4 @@ export interface Recipient {
 }
 
 /** What people are told, whatever channel it goes through. */
-export type Notification = { kind: 'confirm-email'; code: string } | { kind: 'sign-up-attempt' };
+export type Notification = { kind: 'confirm-email'; code: string };

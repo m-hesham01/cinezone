@@ -1,28 +1,22 @@
-import type { SignUp } from './accounts';
+import type { Credentials } from './accounts';
 import { CODE_LENGTH, useCodeForm } from './code-form';
 import { formatSeconds } from './countdown';
-import { Button, ButtonLink } from './ui/button';
+import { SignedIn } from './signed-in';
+import { Button } from './ui/button';
 import { CodeField } from './ui/code-field';
 import { Screen } from './ui/screen';
 import { ErrorMessage, Message, Title } from './ui/text';
+import { UNREACHABLE } from './use-trouble';
 
 const TAB_TITLE = 'Confirm your email | CineZone';
 
-/** The last step of signing up. The password goes along, so nobody has to type it twice. */
-export function EnterCode(account: SignUp) {
+/** The last step of signing up, or of signing in before the email was confirmed. The password goes along, so nobody has to type it twice. */
+export function EnterCode(account: Credentials) {
   const form = useCodeForm(account);
   const { resendWaitSeconds } = form;
   const isWaiting = resendWaitSeconds > 0;
 
-  if (form.isConfirmed) {
-    return (
-      <Screen tabTitle={TAB_TITLE}>
-        <Title>Your email is confirmed</Title>
-        <Message>Your account is ready.</Message>
-        <ButtonLink label="Go to CineZone" href="/" />
-      </Screen>
-    );
-  }
+  if (form.isConfirmed) return <SignedIn title="Your email is confirmed" />;
 
   return (
     <Screen tabTitle={TAB_TITLE}>
@@ -36,9 +30,7 @@ export function EnterCode(account: SignUp) {
         error={form.mistake}
         onSubmitEditing={form.submit}
       />
-      {form.isUnreachable && (
-        <ErrorMessage>Can’t reach CineZone. Check your connection.</ErrorMessage>
-      )}
+      {form.isUnreachable && <ErrorMessage>{UNREACHABLE}</ErrorMessage>}
       <Button label="Confirm email" onPress={form.submit} isBusy={form.isBusy} />
       <Button
         label={isWaiting ? `Resend code in ${formatSeconds(resendWaitSeconds)}` : 'Resend code'}

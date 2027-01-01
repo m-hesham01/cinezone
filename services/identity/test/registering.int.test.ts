@@ -4,6 +4,7 @@ import { verify } from '@node-rs/argon2';
 import { ConfirmationCodes } from '../src/application/confirmation-codes';
 import { ConfirmEmail } from '../src/application/confirm-email';
 import { RegisterUser } from '../src/application/register-user';
+import { SendNewCode } from '../src/application/send-new-code';
 import { StartSession } from '../src/application/start-session';
 import { Argon2PasswordHasher } from '../src/infrastructure/argon2-password-hasher';
 import { MongoCodeLimiter } from '../src/infrastructure/mongo-code-limiter';
@@ -52,7 +53,12 @@ beforeAll(async () => {
   const limiter = new MongoCodeLimiter(mongo.connection, 5);
   await limiter.prepare();
   const codes = new ConfirmationCodes(limiter, passwords, { validMinutes: 10, attempts: 5 });
-  confirmEmail = new ConfirmEmail({ users: store, passwords, codes, startSession });
+  confirmEmail = new ConfirmEmail({
+    users: store,
+    passwords,
+    sendNewCode: new SendNewCode(store, codes),
+    startSession,
+  });
   registerUser = new RegisterUser(store, passwords, codes);
 });
 
@@ -143,8 +149,9 @@ it('changes nothing when a confirmed email signs up again', async () => {
   const [code = ''] = await sentCodes();
   await confirm(code);
   const before = await findUser();
-  await register('layla@example.com', randomUUID(), 'password-of-a-stranger');
+  const again = await register('layla@example.com', randomUUID(), 'password-of-a-stranger');
 
+  expect(again).toBe('email-taken');
   expect(await findUser()).toEqual(before);
   expect(await sentCodes()).toHaveLength(1);
 });

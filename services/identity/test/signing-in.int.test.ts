@@ -2,6 +2,7 @@ import { createPublicKey, randomUUID } from 'node:crypto';
 import { startMongo } from '@cinezone/testing';
 import { jwtVerify } from 'jose';
 import { RefreshSession } from '../src/application/refresh-session';
+import type { SendNewCode } from '../src/application/send-new-code';
 import { SignIn } from '../src/application/sign-in';
 import { SignOut } from '../src/application/sign-out';
 import { StartSession } from '../src/application/start-session';
@@ -41,7 +42,8 @@ beforeAll(async () => {
   refreshSession = new RefreshSession({ users: accounts, accessTokens, sessions }, 7);
   signOut = new SignOut(sessions);
   const startSession = new StartSession(accessTokens, sessions, 7);
-  signIn = new SignIn({ accounts, passwords, startSession }, await passwords.hash('nobody'));
+  const sendNewCode = {} as SendNewCode;
+  signIn = new SignIn({ accounts, passwords, sendNewCode, startSession });
 });
 
 afterAll(async () => {
@@ -49,14 +51,17 @@ afterAll(async () => {
   await mongo?.container.stop();
 });
 
-/** Signs Layla in with the right password, unless told otherwise. */
-const signLaylaIn = (input: { password?: string; correlationId?: string } = {}) =>
-  signIn.execute({
+/** Signs Layla in with the right password, unless told otherwise. Null when refused. */
+const signLaylaIn = async (input: { password?: string; correlationId?: string } = {}) => {
+  const result = await signIn.execute({
     email: 'layla@example.com',
     password: PASSWORD,
     correlationId: randomUUID(),
     ...input,
   });
+  const signedIn = typeof result === 'string' ? null : result;
+  return signedIn;
+};
 const tokens = () =>
   mongo.connection.collection<{ _id: string; expiresAt: Date }>('refresh_tokens');
 

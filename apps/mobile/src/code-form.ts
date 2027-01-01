@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { confirmEmail, signUp, type ConfirmationResult, type SignUp } from './accounts';
+import { confirmEmail, signUp, type Credentials } from './accounts';
 import { API_URL } from './api-url';
 import { useCountdown } from './countdown';
 
@@ -8,7 +8,8 @@ export const CODE_LENGTH = 6;
 /** Time for the email to arrive before asking again. Identity limits codes per hour as well. */
 const RESEND_WAIT_SECONDS = 60;
 
-const MISTAKES: Record<Exclude<ConfirmationResult, 'confirmed'>, string> = {
+const MISTAKES = {
+  'email-taken': 'This email is confirmed already. Go back and sign in.',
   'code-not-valid': 'That code isn’t right, or has expired. Check your newest email.',
   'new-code-sent': 'Too many wrong attempts, so we’ve emailed you a new code.',
   'sign-up-replaced': 'Someone else signed up with this email. Resend the code to continue.',
@@ -21,9 +22,9 @@ function onlyDigits(text: string): string {
   return digits;
 }
 
-type CodeAnswer = ConfirmationResult | 'code-sent';
+type CodeAnswer = 'confirmed' | 'code-sent' | keyof typeof MISTAKES;
 
-function useCodeRequests({ email, password }: SignUp, onAnswer: (answer: CodeAnswer) => void) {
+function useCodeRequests({ email, password }: Credentials, onAnswer: (answer: CodeAnswer) => void) {
   const confirmation = useMutation({
     mutationFn: (code: string) => confirmEmail(API_URL, { email, password, code }),
     networkMode: 'always',
@@ -39,7 +40,7 @@ function useCodeRequests({ email, password }: SignUp, onAnswer: (answer: CodeAns
 }
 
 /** What was typed on the code screen, and what came of it. */
-export function useCodeForm(account: SignUp) {
+export function useCodeForm(account: Credentials) {
   const [code, setCode] = useState('');
   const [mistake, setMistake] = useState<string>();
   const [note, setNote] = useState(`We’ve emailed a 6-digit code to ${account.email}.`);

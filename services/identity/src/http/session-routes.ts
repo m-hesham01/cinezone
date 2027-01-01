@@ -2,14 +2,27 @@ import { addRoute, defineRoute, HttpProblem } from '@cinezone/http';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { RefreshSession } from '../application/refresh-session';
-import type { SignIn } from '../application/sign-in';
+import type { SignIn, SignInRefusal } from '../application/sign-in';
 import type { SignOut } from '../application/sign-out';
 import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MAX_TOKEN_LENGTH } from './limits';
+import { tooManyCodes } from './problems';
 import { clearRefreshCookie, readRefreshCookie } from './refresh-cookie';
 import { refreshTokenIn, sendTokens, tokens, type TokenLifetimes } from './tokens';
 
-/** The same whatever was wrong, so nobody learns which emails have an account. */
-const signInFailed = () => new HttpProblem(400, 'SIGN_IN_FAILED', 'Email or password is incorrect');
+const noAccount = () =>
+  new HttpProblem(400, 'NO_ACCOUNT', 'There is no account with this email yet. Sign up first.');
+
+const wrongPassword = () => new HttpProblem(400, 'WRONG_PASSWORD', 'Invalid email or password');
+
+const emailNotConfirmed = () =>
+  new HttpProblem(400, 'EMAIL_NOT_CONFIRMED', 'Confirm your email first. We’ve sent a new code.');
+
+const REFUSALS: Record<SignInRefusal, () => HttpProblem> = {
+  'no-account': noAccount,
+  'wrong-password': wrongPassword,
+  'code-sent': emailNotConfirmed,
+  'too-many-codes': tooManyCodes,
+};
 
 /** The same for a used, expired or made-up token. */
 const sessionEnded = () => new HttpProblem(401, 'SESSION_ENDED', 'Please sign in again.');
@@ -36,7 +49,7 @@ const login = defineRoute({
       body: tokens,
     },
   },
-  problems: [signInFailed()],
+  problems: [noAccount(), wrongPassword(), emailNotConfirmed(), tooManyCodes()],
 });
 
 const refresh = defineRoute({
@@ -84,9 +97,9 @@ export function createSessionRoutes(dependencies: SessionDependencies): Router {
 
   addRoute(routes, login, async ({ refreshTokenIn: place, ...credentials }, res) => {
     const correlationId: string = res.locals.requestId;
-    const signedIn = await signIn.execute({ ...credentials, correlationId });
-    if (!signedIn) throw signInFailed();
-    sendTokens(res, signedIn, place, lifetimes);
+    const result = await signIn.execute({ ...credentials, correlationId });
+    if (typeof result === 'string') throw REFUSALS[result]();
+    sendTokens(res, result, place, lifetimes);
   });
 
   addRoute(routes, refresh, async (body, res) => {

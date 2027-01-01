@@ -8,13 +8,15 @@ class FakeUserStore implements UserStore {
   readonly accounts = new Map<string, User>();
   events: readonly OutgoingEvent[] = [];
 
+  async findByEmail(email: string) {
+    return this.accounts.get(email) ?? null;
+  }
+
   async saveRegistration(user: User, eventsFor: (account: User) => readonly OutgoingEvent[]) {
-    const existing = this.accounts.get(user.email);
-    const { passwordHash, emailConfirmation } =
-      existing?.emailConfirmation === null ? existing : user;
-    const account = { ...(existing ?? user), passwordHash, emailConfirmation };
+    const account = { ...user, id: this.accounts.get(user.email)?.id ?? user.id };
     this.accounts.set(user.email, account);
     this.events = eventsFor(account);
+    return account;
   }
 }
 
@@ -74,14 +76,22 @@ describe('RegisterUser', () => {
     expect(users.accounts.size).toBe(0);
   });
 
-  it('only tells the owner when the email is confirmed', async () => {
+  it('says so, changes nothing and sends nothing when the email has an account', async () => {
     const { users, register, sentData } = setUp();
     await register('layla@example.com');
     const owner = { ...users.accounts.get('layla@example.com')!, emailConfirmation: null };
     users.accounts.set(owner.email, owner);
-    await register('LAYLA@example.com');
+    users.events = [];
 
+    expect(await register('LAYLA@example.com')).toBe('email-taken');
     expect(users.accounts.get('layla@example.com')).toEqual(owner);
-    expect(sentData()).toEqual([{ kind: 'sign-up-attempt', userId: owner.id, to: owner.email }]);
+    expect(sentData()).toEqual([]);
+  });
+
+  it('notices an owner who confirms the email at the same moment', async () => {
+    const { users, register } = setUp();
+    users.saveRegistration = async (user) => ({ ...user, emailConfirmation: null });
+
+    expect(await register('layla@example.com')).toBe('email-taken');
   });
 });

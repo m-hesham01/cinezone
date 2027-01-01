@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ConfirmationCodes } from '../src/application/confirmation-codes';
 import { ConfirmEmail } from '../src/application/confirm-email';
+import { SendNewCode } from '../src/application/send-new-code';
 import type { StartSession } from '../src/application/start-session';
 
 const SIGNED_IN = { accessToken: 'access', refreshToken: 'refresh' };
@@ -26,7 +27,12 @@ function setUp({ attemptsLeft = 4, isAllowed = true, isConfirmed = true } = {}) 
   const limits = { validMinutes: 10, attempts: 5 };
   const codes = new ConfirmationCodes({ take: async () => isAllowed }, hasher, limits);
   const startSession = { execute: async () => SIGNED_IN } as unknown as StartSession;
-  const confirmEmail = new ConfirmEmail({ users, passwords: hasher, codes, startSession });
+  const confirmEmail = new ConfirmEmail({
+    users,
+    passwords: hasher,
+    sendNewCode: new SendNewCode(users, codes),
+    startSession,
+  });
   const confirm = (input: object = {}) =>
     confirmEmail.execute({
       email: ' Layla@example.com',

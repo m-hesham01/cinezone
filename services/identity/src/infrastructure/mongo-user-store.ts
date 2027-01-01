@@ -4,6 +4,7 @@ import { Schema, type Connection, type Model, type QueryFilter } from 'mongoose'
 import type { ConfirmationStore } from '../application/confirm-email';
 import type { UserStore } from '../application/register-user';
 import type { UserFinder } from '../application/refresh-session';
+import type { CodeStore } from '../application/send-new-code';
 import type { AccountFinder } from '../application/sign-in';
 import type { User } from '../domain/user';
 
@@ -29,7 +30,9 @@ const IS_UNCLAIMED = {
   ],
 };
 
-export class MongoUserStore implements UserStore, ConfirmationStore, AccountFinder, UserFinder {
+type Ports = UserStore & ConfirmationStore & CodeStore & AccountFinder & UserFinder;
+
+export class MongoUserStore implements Ports {
   private readonly users: Model<UserDocument>;
   private readonly outbox: Outbox;
 
@@ -46,7 +49,7 @@ export class MongoUserStore implements UserStore, ConfirmationStore, AccountFind
   async saveRegistration(
     user: User,
     eventsFor: (account: User) => readonly OutgoingEvent[],
-  ): Promise<void> {
+  ): Promise<User> {
     // $literal, because a password hash starts with a $, which would read as a field name.
     const ifNew = (field: string, value: unknown) => ({ $ifNull: [field, { $literal: value }] });
     const ifUnclaimed = (field: string, value: unknown) => ({
@@ -60,7 +63,7 @@ export class MongoUserStore implements UserStore, ConfirmationStore, AccountFind
       emailConfirmation: ifUnclaimed('$emailConfirmation', user.emailConfirmation),
     };
 
-    await this.connection.transaction(async (session) => {
+    const account = await this.connection.transaction(async (session) => {
       const saved = await this.users.collection.findOneAndUpdate(
         { email: user.email },
         [{ $set: fields }],
@@ -68,9 +71,12 @@ export class MongoUserStore implements UserStore, ConfirmationStore, AccountFind
       );
       if (!saved) throw new Error('The registration was not saved');
 
-      const { _id, ...account } = saved as unknown as UserDocument;
-      await this.outbox.add(eventsFor({ id: _id, ...account }), session);
+      const { _id, ...rest } = saved as unknown as UserDocument;
+      const current = { id: _id, ...rest };
+      if (current.emailConfirmation) await this.outbox.add(eventsFor(current), session);
+      return current;
     });
+    return account;
   }
 
   async findByEmail(email: string): Promise<User | null> {
@@ -116,7 +122,7 @@ export class MongoUserStore implements UserStore, ConfirmationStore, AccountFind
     return isConfirmed;
   }
 
-  async replaceCode(...[user, next, event]: Parameters<ConfirmationStore['replaceCode']>) {
+  async replaceCode(...[user, next, event]: Parameters<CodeStore['replaceCode']>) {
     const { codeHash } = user.emailConfirmation;
     await this.connection.transaction(async (session) => {
       const { modifiedCount } = await this.users.updateOne(

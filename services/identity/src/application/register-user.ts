@@ -1,24 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import {
-  AccountEmailRequested,
-  createEvent,
-  UserRegistered,
-  type OutgoingEvent,
-} from '@cinezone/contracts';
+import { createEvent, UserRegistered, type OutgoingEvent } from '@cinezone/contracts';
 import { normalizeEmail, type User } from '../domain/user';
 import { codeEmail, type ConfirmationCodes, type PasswordHasher } from './confirmation-codes';
+import type { AccountFinder } from './sign-in';
 
-const PRODUCER = 'identity';
-
-export interface UserStore {
+export interface UserStore extends AccountFinder {
   /**
    * Saves the account if its email is new, or replaces the password and code of one that was never
-   * confirmed. A confirmed account stays as it is. The events for the outcome are saved with it.
+   * confirmed, together with its events. A confirmed account stays as it is, with no events.
+   * Answers the account as it is now.
    */
   saveRegistration(
     user: User,
     eventsFor: (account: User) => readonly OutgoingEvent[],
-  ): Promise<void>;
+  ): Promise<User>;
 }
 
 interface Registration {
@@ -27,7 +22,7 @@ interface Registration {
   correlationId: string;
 }
 
-export type RegistrationResult = 'accepted' | 'too-many-codes';
+export type RegistrationResult = 'accepted' | 'email-taken' | 'too-many-codes';
 
 export class RegisterUser {
   constructor(
@@ -38,6 +33,9 @@ export class RegisterUser {
 
   async execute({ email, password, correlationId }: Registration): Promise<RegistrationResult> {
     const address = normalizeEmail(email);
+    const existing = await this.users.findByEmail(address);
+    if (isConfirmed(existing)) return 'email-taken';
+
     const issued = await this.codes.issue(address);
     if (!issued) return 'too-many-codes';
 
@@ -49,27 +47,25 @@ export class RegisterUser {
       emailConfirmation: issued.confirmation,
       createdAt: new Date(),
     };
-    await this.users.saveRegistration(user, (account) => {
-      const isConfirmed = account.emailConfirmation === null;
-      if (isConfirmed) return [signUpAttempt(account, correlationId)];
-
+    const saved = await this.users.saveRegistration(user, (account) => {
       const email = codeEmail(account, issued.code, correlationId);
       const isNew = account.id === user.id;
       const events = isNew ? [registered(account, correlationId), email] : [email];
       return events;
     });
-    return 'accepted';
+    // Its owner may have confirmed it since the first check.
+    const result = isConfirmed(saved) ? 'email-taken' : 'accepted';
+    return result;
   }
+}
+
+function isConfirmed(account: User | null): boolean {
+  const result = account?.emailConfirmation === null;
+  return result;
 }
 
 function registered({ id, email, role }: User, correlationId: string): OutgoingEvent {
   const data = { userId: id, email, role };
-  const event = createEvent(UserRegistered, { producer: PRODUCER, correlationId, data });
+  const event = createEvent(UserRegistered, { producer: 'identity', correlationId, data });
   return { topic: UserRegistered.topic, key: id, event };
-}
-
-function signUpAttempt({ id, email }: User, correlationId: string): OutgoingEvent {
-  const data = { kind: 'sign-up-attempt', userId: id, to: email } as const;
-  const event = createEvent(AccountEmailRequested, { producer: PRODUCER, correlationId, data });
-  return { topic: AccountEmailRequested.topic, key: id, event };
 }

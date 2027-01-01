@@ -1,44 +1,12 @@
-import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { newEmail, PASSWORD, readNewestCode, signUp } from '../support/accounts.ts';
 
-const INBOX_URL = process.env.INBOX_URL ?? 'http://localhost:8025';
-const PASSWORD = 'popcorn-and-trailers';
 const ENTER_YOUR_CODE = 'Enter your code';
 const EMAIL_NOT_VALID = 'Please enter a valid email address';
 
-async function signUp(page: Page, email: string, password: string): Promise<void> {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Create account' }).click();
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Create account' }).click();
-}
-
-/** The codes emailed so far, newest first. */
-async function findCodes(email: string): Promise<string[]> {
-  const found = await fetch(`${INBOX_URL}/api/v1/search?query=to:${email}`);
-  const { messages } = (await found.json()) as { messages: { ID: string }[] };
-  const codes = messages.map(async ({ ID: id }) => {
-    const message = await fetch(`${INBOX_URL}/api/v1/message/${id}`);
-    const { Text: text } = (await message.json()) as { Text: string };
-    const code = /^\d{6}$/m.exec(text)?.[0] ?? '';
-    return code;
-  });
-  const result = await Promise.all(codes);
-  return result;
-}
-
-/** Waits for this many codes to arrive, and answers the newest. */
-async function readNewestCode(email: string, count: number): Promise<string> {
-  const arrived = async () => (await findCodes(email)).length;
-  await expect.poll(arrived, { timeout: 15_000 }).toBe(count);
-  const [newest = ''] = await findCodes(email);
-  return newest;
-}
-
 test('Layla signs up, asks for a new code, and pastes it', async ({ page }) => {
   await page.clock.install();
-  const email = `layla-${randomUUID()}@example.com`;
+  const email = newEmail();
   await signUp(page, email, PASSWORD);
   await expect(page.getByText(ENTER_YOUR_CODE)).toBeVisible();
   const first = await readNewestCode(email, 1);
@@ -90,7 +58,7 @@ test('mistakes are explained before anything is sent', async ({ page }) => {
 
 test('signing up can be tried again after losing the connection', async ({ page }) => {
   await page.route('**/auth/register', (route) => route.abort());
-  await signUp(page, `layla-${randomUUID()}@example.com`, PASSWORD);
+  await signUp(page, newEmail(), PASSWORD);
   await expect(page.getByText('Can’t reach CineZone. Check your connection.')).toBeVisible();
 
   await page.unroute('**/auth/register');

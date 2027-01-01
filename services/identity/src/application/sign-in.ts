@@ -1,4 +1,5 @@
 import { normalizeEmail, type User } from '../domain/user';
+import type { SendNewCode } from './send-new-code';
 import type { SignedIn, StartSession } from './start-session';
 
 export interface AccountFinder {
@@ -12,6 +13,7 @@ export interface PasswordVerifier {
 interface SignInPorts {
   accounts: AccountFinder;
   passwords: PasswordVerifier;
+  sendNewCode: SendNewCode;
   startSession: StartSession;
 }
 
@@ -21,30 +23,31 @@ interface Credentials {
   correlationId: string;
 }
 
+export type SignInRefusal = 'no-account' | 'wrong-password' | 'code-sent' | 'too-many-codes';
+
 export class SignIn {
-  constructor(
-    private readonly ports: SignInPorts,
-    /** The hash of a password nobody has, checked when an email has no account. */
-    private readonly decoyHash: string,
-  ) {}
+  constructor(private readonly ports: SignInPorts) {}
 
-  /** Answers null for a wrong password, an unknown email and an unconfirmed one alike. */
-  async execute({ email, password, correlationId }: Credentials): Promise<SignedIn | null> {
-    const user = await this.findOwner(email, password);
-    if (!user) return null;
+  /** Says what is wrong, so the app can take people where they need to go (ADR 0010). */
+  async execute(input: Credentials): Promise<SignedIn | SignInRefusal> {
+    const { accounts, passwords, sendNewCode, startSession } = this.ports;
+    const user = await accounts.findByEmail(normalizeEmail(input.email));
+    if (!user) return 'no-account';
 
-    const signedIn = await this.ports.startSession.execute(user, correlationId);
+    const { emailConfirmation } = user;
+    const isRight = await passwords.verify(input.password, user.passwordHash);
+    if (!isRight) {
+      // Until an email is confirmed, its password may be a stranger's. Signing up replaces it.
+      const refusal = emailConfirmation ? 'no-account' : 'wrong-password';
+      return refusal;
+    }
+    if (emailConfirmation) {
+      const sent = await sendNewCode.execute({ ...user, emailConfirmation }, input.correlationId);
+      const refusal = sent === 'sent' ? 'code-sent' : sent;
+      return refusal;
+    }
+
+    const signedIn = await startSession.execute(user, input.correlationId);
     return signedIn;
-  }
-
-  private async findOwner(email: string, password: string): Promise<User | null> {
-    const { accounts, passwords } = this.ports;
-    const user = await accounts.findByEmail(normalizeEmail(email));
-    // Checked even without an account: skipping it would answer faster and give that away.
-    const hash = user?.passwordHash ?? this.decoyHash;
-    const isRight = await passwords.verify(password, hash);
-    const isConfirmed = user?.emailConfirmation === null;
-    const owner = isRight && isConfirmed ? user : null;
-    return owner;
   }
 }

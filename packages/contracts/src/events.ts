@@ -46,7 +46,6 @@ export const AccountEmailRequested = defineEvent({
       to: z.email(),
       code: z.string(),
     }),
-    z.object({ kind: z.literal('sign-up-attempt'), userId: z.uuid(), to: z.email() }),
   ]),
 });
 

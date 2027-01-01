@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
 import {
+  enterCode,
   newEmail,
   post,
   register,
-  SAME_TIME_MS,
   VALID_PASSWORD,
   type Answer,
 } from '../support/api.ts';
-import { createConfirmedAccount, INBOX_STEP } from '../support/inbox.ts';
+import { createConfirmedAccount, INBOX_STEP, readCode } from '../support/inbox.ts';
 
 const ACCESS_TOKEN_SECONDS = 15 * 60;
 
@@ -77,14 +77,27 @@ Then(
   },
 );
 
-Then('both get {string} in about the same time', function (this: SignInWorld, title: string) {
-  const [first, second] = this.answers;
-  assert.ok(first && second);
-  for (const { status, body } of [first, second]) {
-    assert.equal(status, 400);
-    assert.equal(body.title, title);
-    assert.equal(body.code, 'SIGN_IN_FAILED');
-  }
-  const difference = Math.abs(first.durationMs - second.durationMs);
-  assert.ok(difference < SAME_TIME_MS, `the answers were ${difference} ms apart`);
+function assertRefused({ answers }: SignInWorld, code: string): void {
+  assert.equal(answers[0]?.status, 400);
+  assert.equal(answers[0].body.code, code);
+}
+
+Then('they are told there is no account with it yet', function (this: SignInWorld) {
+  assertRefused(this, 'NO_ACCOUNT');
 });
+
+Then('they see "Invalid email or password"', function (this: SignInWorld) {
+  assertRefused(this, 'WRONG_PASSWORD');
+  assert.equal(this.answers[0]?.body.title, 'Invalid email or password');
+});
+
+Then(
+  'she is emailed a new code, which signs her in',
+  INBOX_STEP,
+  async function (this: SignInWorld) {
+    assertRefused(this, 'EMAIL_NOT_CONFIRMED');
+    const answer = await enterCode(this.email, await readCode(this.email, 2));
+    assert.equal(answer.status, 200);
+    assert.ok(answer.body.accessToken);
+  },
+);
