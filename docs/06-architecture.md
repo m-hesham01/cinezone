@@ -34,7 +34,7 @@ Booking is the core service: it both publishes and consumes. Redis also backs Ca
 | Service | Owns | Store | Publishes | Consumes |
 | --- | --- | --- | --- | --- |
 | Gateway | Routing, JWT check, rate limits, request IDs, combined API docs | Redis | None | None |
-| Identity | Users, roles (moviegoer, admin, usher), the cinema an usher belongs to, refresh tokens | MongoDB identity | UserRegistered, UserRoleChanged, AccountEmailRequested | None |
+| Identity | Users, their profiles, roles (moviegoer, admin, usher), the cinema an usher belongs to, refresh tokens | MongoDB identity | UserRegistered, UserRoleChanged, AccountEmailRequested | None |
 | Catalog | Cinemas and their locations, screens with their seating mode, formats, seat layouts, movies, showtimes, prices, admin overrides, the review queue; a seats-left count per showtime | MongoDB catalog, Redis cache | ShowtimeScheduled, ShowtimeUpdated, ShowtimeCancelled, ImportRunApplied | Ingestion’s events, and Booking’s events for seats-left counts |
 | Booking | Seat inventory per showtime (seats, or a place count for free seating), holds, orders, payments through a provider interface, tickets, check-ins | MongoDB booking, Redis holds | SeatsHeld, HoldReleased, HoldExpired, BookingConfirmed, BookingCancelled, PaymentVoided, TicketCheckedIn | ShowtimeScheduled, ShowtimeUpdated, ShowtimeCancelled |
 | Notification | Contact copies of users, delivery channels behind one interface (email and in-app now), templates per channel, delivery log, admin alert rules, the system log | MongoDB notification | None | UserRegistered, UserRoleChanged, AccountEmailRequested, BookingConfirmed, BookingCancelled, PaymentVoided, ImportRunApplied, AuditRecorded, dead-letter topics |

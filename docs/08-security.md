@@ -23,6 +23,7 @@ CineZone follows least-information disclosure and defense in depth: every layer 
 - **Passwords:** argon2id, which salts every hash; at least 10 characters; common and repetitive passwords refused in the app, using a bundled list ([ADR 0007](adr/0007-password-rules-in-the-app.md)).
 - **Tokens:** access tokens last 15 minutes and are signed with a private key; refresh tokens are random, stored hashed, rotated on every use, and reuse revokes the whole session. The app keeps them in secure storage on phones and in httpOnly cookies on web. Signing out revokes that session.
 - **Emailed links:** confirmation and reset tokens are random, stored hashed, short-lived and single-use. They are never logged or copied to the Messages screen, and a password reset revokes every session.
+- **Personal details:** only the full name is asked for; phone number, address and date of birth are optional. They stay in Identity, are only shown to their owner, and never go into events or logs.
 - **Input:** strict zod schemas on every body, query and path parameter; request size limits; no raw query building. There’s no SQL in this project; anywhere SQL appears, queries are parameterised.
 - **Output:** imported and user-supplied text is escaped; error bodies hold no stack traces, versions or internal host names.
 - **Headers and CORS:** helmet on every service, a content security policy for the web build, CORS limited to CineZone’s own origins.

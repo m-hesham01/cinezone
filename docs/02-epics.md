@@ -59,6 +59,66 @@ Scenario: Signing out ends the session
   When she signs out
   Then that session's refresh token no longer works
   And her sessions on other devices stay signed in
+
+Scenario: Confirming an email takes the password too
+  Given Layla has an unused confirmation link
+  When she opens it and enters the password she signed up with
+  Then her email is confirmed and she is signed in
+
+Scenario: A stranger can't slip their password into her account
+  Given someone signed up again with Layla's email before she confirmed it
+  When she opens the newest link and enters her own password
+  Then the email isn't confirmed
+  And she is told to sign up again
+```
+
+**US-31 Set up my profile.** As a moviegoer, I want to add my details after my first sign-in, and edit them later, so that CineZone knows who I am.
+
+```gherkin
+Scenario: The first sign-in leads to the profile
+  Given Layla has confirmed her email and has no profile yet
+  When she signs in for the first time
+  Then she is asked for her full name
+  And she can add a phone number, an address and a date of birth, or leave them empty
+
+Scenario: The profile can wait
+  Given Layla is on the profile screen after her first sign-in
+  When she skips it
+  Then she reaches the home page and can fill it in later
+
+Scenario: Editing the profile
+  Given Layla has a profile
+  When she changes her address
+  Then the new address is saved and the rest stays the same
+
+Scenario: A profile is private
+  Given Layla is signed in
+  When she asks for her profile
+  Then she gets only her own, and no request can name another user's
+```
+
+The phone number is only a contact detail: it isn't verified, and nobody can sign in with it. Personal details stay in Identity's database and never go into events or logs.
+
+**US-32 Change my email or password.** As a user, I want to change the email or password I sign in with, so that my account stays mine when they change.
+
+```gherkin
+Scenario: Changing the password
+  Given Layla is signed in on two devices
+  When she enters her current password and a new valid one
+  Then only the new password works
+  And her other device is signed out
+
+Scenario: Changing the email
+  Given Layla is signed in
+  When she enters her password and a new email
+  Then a link reaches the new email, and the old one is told about the change
+  And she keeps signing in with the old email until she opens the link
+
+Scenario: The new email is taken
+  Given an account already exists for the new email
+  When Layla asks to change to it
+  Then she sees the same message as for a free one
+  And nothing changes
 ```
 
 **US-30 Reset a forgotten password.** As a user, I want to reset my password by email so that forgetting it doesn’t cost me my account. (Should)
