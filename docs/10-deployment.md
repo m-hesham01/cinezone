@@ -29,10 +29,11 @@ v1.0.0 runs at no cost: Docker Compose on Oracle Cloud’s Always Free Arm VM fo
 | Databases | MongoDB Atlas free cluster, one database per service | Atlas runs a replica set, which the outbox transactions need. |
 | Web build of the app | Vercel or Cloudflare Pages, deployed from the GitHub repo | Preview URL per PR. |
 | Docker images | GitHub Container Registry | Free for a public repo. |
-| HTTPS hostname for the API | A free hostname such as DuckDNS or sslip.io, with Caddy getting the certificate | To confirm on Day 1. |
+| HTTPS hostname for the API | An sslip.io name made from the server’s IP address, with Caddy getting the certificate | Needs no account. The name changes if the server does. |
 | Mobile builds | Expo EAS free plan | A limited number of builds a month, enough for release builds. |
 
 - **Staging and production:** two separate Compose projects on the same VM, each with its own Kafka, Redis and databases. Staging runs with smaller memory limits.
-- **How a deploy works:** GitHub Actions connects over SSH, pulls the images for the new tag and runs docker compose up for that environment, then the smoke tests.
+- **How a deploy works:** once CI passes on main, GitHub Actions builds Arm images, connects over SSH and runs one script on the server, which pulls the images and runs docker compose up. Smoke and acceptance tests follow. GitHub’s key can run only that script, and only for commits on main.
+- **Temporary server:** free A1 servers had no capacity, so staging runs on an A2, paid with trial credits until about January 30, 2027. `infra/server/setup.sh` rebuilds it on another server with one command.
 - **Keeping the VM active:** the nightly load test and scheduled smoke tests give it regular work, which lowers the chance of it being reclaimed.
 - **Not chosen:** Aiven’s free Kafka tier ([Aiven docs](https://aiven.io/docs/products/kafka/free-tier/kafka-free-tier)) has no card, but is capped at 5 topics, 2 partitions each, and powers off when idle; running Kafka on the VM avoids those limits.
