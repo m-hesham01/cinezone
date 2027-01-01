@@ -1,0 +1,7 @@
+# Assets
+
+Every image in CineZone is made by a person and used with permission. None is AI-generated.
+
+| Files | Made by | Source |
+| --- | --- | --- |
+| `logo-*.png`, `icon*.png`, `favicon.png` | Mohamed Hesham | Designed in Canva. Cropped, rearranged and made transparent from that design, with nothing added |
