@@ -14,5 +14,27 @@ export const AuditRecorded = defineEvent({
   }),
 });
 
+export const UserRegistered = defineEvent({
+  type: 'UserRegistered',
+  version: 1,
+  topic: 'identity.user.v1',
+  data: z.object({
+    userId: z.uuid(),
+    email: z.email(),
+    role: z.enum(['moviegoer', 'admin', 'usher']),
+  }),
+});
+
+/** Asks for an email about someone's account. A link works once, so never log it. */
+export const AccountEmailRequested = defineEvent({
+  type: 'AccountEmailRequested',
+  version: 1,
+  topic: 'identity.email.v1',
+  data: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('confirm-email'), userId: z.uuid(), to: z.email(), link: z.url() }),
+    z.object({ kind: z.literal('sign-up-attempt'), userId: z.uuid(), to: z.email() }),
+  ]),
+});
+
 /** Every published event. The contract test keeps a copy of each schema. */
-export const ALL_EVENTS = [AuditRecorded];
+export const ALL_EVENTS = [AuditRecorded, UserRegistered, AccountEmailRequested];

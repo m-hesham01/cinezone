@@ -1,0 +1,19 @@
+{
+  "name": "@cinezone/testing",
+  "version": "0.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@testcontainers/mongodb": "^12.2.4",
+    "mongoose": "^9.14.2",
+    "testcontainers": "^12.2.4"
+  }
+}

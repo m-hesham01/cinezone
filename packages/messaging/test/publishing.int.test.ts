@@ -1,15 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { AuditRecorded, createEvent, envelopeSchema } from '@cinezone/contracts';
+import {
+  AuditRecorded,
+  createEvent,
+  envelopeSchema,
+  type OutgoingEvent,
+} from '@cinezone/contracts';
 import { KafkaJS } from '@confluentinc/kafka-javascript';
 import type mongoose from 'mongoose';
-import {
-  KafkaEventPublisher,
-  Outbox,
-  OutboxRelay,
-  type OutboxDocument,
-  type OutgoingEvent,
-} from '../src';
-import { startKafka, startMongo, waitUntil } from './containers';
+import { KafkaEventPublisher, Outbox, OutboxRelay, type OutboxDocument } from '../src';
+import { startKafka, startMongo, waitUntil } from '@cinezone/testing';
 
 let mongo: Awaited<ReturnType<typeof startMongo>>;
 let kafka: Awaited<ReturnType<typeof startKafka>>;
@@ -31,7 +30,7 @@ function newEvent(summary: string): OutgoingEvent {
 async function save(...summaries: string[]) {
   const outbox = new Outbox(collection());
   await connection.transaction(async (session) => {
-    for (const summary of summaries) await outbox.add(newEvent(summary), session);
+    await outbox.add(summaries.map(newEvent), session);
   });
 }
 
@@ -70,7 +69,7 @@ describe('outbox', () => {
   it('keeps nothing when the change is rolled back', async () => {
     const outbox = new Outbox(collection());
     const failing = connection.transaction(async (session) => {
-      await outbox.add(newEvent('never happened'), session);
+      await outbox.add([newEvent('never happened')], session);
       throw new Error('the change failed');
     });
 
@@ -80,7 +79,7 @@ describe('outbox', () => {
 
   it('refuses an event outside a transaction', async () => {
     const session = await connection.startSession();
-    await expect(new Outbox(collection()).add(newEvent('x'), session)).rejects.toThrow(
+    await expect(new Outbox(collection()).add([newEvent('x')], session)).rejects.toThrow(
       'transaction',
     );
     await session.endSession();

@@ -1,6 +1,6 @@
+import type { OutgoingEvent } from '@cinezone/contracts';
 import { KafkaJS } from '@confluentinc/kafka-javascript';
 import type { DeadLetter, DeadLetterPublisher } from './event-processor';
-import type { OutgoingEvent } from './outbox';
 import type { EventPublisher } from './outbox-relay';
 
 const ALL_REPLICAS = -1;

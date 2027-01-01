@@ -2,12 +2,13 @@
 # One Dockerfile for every service: docker build -f infra/Dockerfile --build-arg SERVICE=gateway .
 
 # Shared by every service, and only rebuilt when a package.json, the lockfile or the workspace
-# settings change. The filters leave out the mobile app and its dependencies.
+# settings change. The filters leave out the mobile app and its dependencies. Only the install
+# scripts allowed in pnpm-workspace.yaml run: the Kafka client's fetches its native library.
 FROM node:22-alpine AS dependencies
 WORKDIR /repo
 COPY --parents package.json pnpm-lock.yaml pnpm-workspace.yaml patches packages/*/package.json services/*/package.json ./
 RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
-  && pnpm install --frozen-lockfile --ignore-scripts --filter cinezone --filter "./packages/*" --filter "./services/*"
+  && pnpm install --frozen-lockfile --filter cinezone --filter "./packages/*" --filter "./services/*"
 
 FROM dependencies AS build
 ARG SERVICE
@@ -15,7 +16,7 @@ COPY tsconfig.base.json ./
 COPY packages ./packages
 COPY services ./services
 RUN pnpm --filter "@cinezone/$SERVICE..." run build \
-  && pnpm --filter "@cinezone/$SERVICE" deploy --legacy --prod --prefer-offline --ignore-scripts /app
+  && pnpm --filter "@cinezone/$SERVICE" deploy --legacy --prod --prefer-offline /app
 
 FROM node:22-alpine
 ENV NODE_ENV=production

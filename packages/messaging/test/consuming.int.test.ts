@@ -9,7 +9,7 @@ import {
   onEvent,
   ProcessedEvents,
 } from '../src';
-import { startKafka, startMongo, waitUntil } from './containers';
+import { startKafka, startMongo, waitUntil } from '@cinezone/testing';
 
 const DEAD_LETTER_TOPIC = `${AuditRecorded.topic}.dead`;
 const GROUP = 'notification-audit';
