@@ -1,6 +1,6 @@
 # 0009: How people stay signed in
 
-**Status:** accepted, January 1, 2027
+**Status:** accepted, January 1, 2027. [0010](0010-codes-and-honest-answers.md) changes how long sessions last and what sign-in says.
 
 ## Context
 

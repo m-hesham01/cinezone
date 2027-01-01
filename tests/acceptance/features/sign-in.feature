@@ -57,17 +57,3 @@ Feature: US-02 Sign in and stay signed in
   Scenario: A made-up refresh token gives nothing away
     When anyone presents a made-up refresh token
     Then they are told to sign in again
-
-  @inbox
-  Scenario: Confirming an email takes the password too
-    Given Layla has an unused confirmation link
-    When she opens it and enters her password
-    Then her email is confirmed and she is signed in
-
-  @inbox
-  Scenario: A stranger can't slip their password into her account
-    Given Layla has an unused confirmation link
-    And someone signed up again with her email before she confirmed it
-    When she opens the newest link and enters her own password
-    Then the email isn't confirmed
-    And nobody can sign in with either password

@@ -53,7 +53,7 @@ The plan runs 9 sprints over 16 working days, with Days 17 and 18 as buffer. Day
 | Sprint | Days | Goal | Stories | Demo at the end |
 | --- | --- | --- | --- | --- |
 | S0 | Day 1 | A green pipeline and a deployable skeleton, secure from the first commit | EN-01, EN-07 | Expo app shows the gateway’s health check; CI green on the first PR with security scanning; generic errors and security headers in place |
-| S1 | Days 2 to 3 | People can sign up and sign in safely, with roles checked at every layer | EN-02, US-01, US-02, US-31, US-03, EN-08 | Register, confirm and fill in a profile on a phone and on web; a wrong password and an unknown email look identical; admin routes answer 404 even when the gateway is skipped |
+| S1 | Days 2 to 3 | People can sign up and sign in safely, with roles checked at every layer | EN-02, US-01, US-02, US-31, US-03, EN-08 | Register, confirm and fill in a profile on a phone and on web; an unknown email leads to registering and a known one to signing in; admin routes answer 404 even when the gateway is skipped |
 | S2 | Days 4 to 5 | Real cinemas, movies and showtimes flow in | SP-01, EN-06, US-21, US-22, US-04 | The import runs against elCinema and TMDB; showtimes land on screens; a rerun creates no duplicates |
 | S3 | Days 6 to 7 | Find a movie or a cinema | US-06, US-07, US-09, US-08 | Poster grid down to a showtime; map and nearest-first list down to a cinema’s showtimes |
 | S4 | Days 8 to 9 | Seats are held fairly and never lock out their holder | US-10, US-11, US-12, US-13 | Two phones race for one seat; the app is closed mid-booking and resumed; a hold expires live |

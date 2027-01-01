@@ -1,5 +1,5 @@
 import { hash, verify } from '@node-rs/argon2';
-import type { PasswordHasher } from '../application/register-user';
+import type { PasswordHasher } from '../application/confirmation-codes';
 import type { PasswordVerifier } from '../application/sign-in';
 
 /** OWASP's recommended minimum for argon2id, which is this library's default algorithm. */

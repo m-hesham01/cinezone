@@ -52,7 +52,7 @@ describe('SignIn', () => {
     expect(JSON.stringify(outgoing)).not.toContain(layla.email);
   });
 
-  const waiting = { tokenHash: 'hash', expiresAt: new Date() };
+  const waiting = { codeHash: 'hash', triesLeft: 5, expiresAt: new Date() };
   it.each([
     ['a wrong password', layla, layla.email, 'wrong', layla.passwordHash],
     ['an unknown email', layla, 'omar@example.com', 'right', DECOY],

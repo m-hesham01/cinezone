@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { newEmail, openLink, register, VALID_PASSWORD } from './api.ts';
+import { enterCode, newEmail, register, VALID_PASSWORD } from './api.ts';
 
 const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 export const EMAIL_WAIT_MS = 15_000;
@@ -25,17 +25,17 @@ export async function waitForEmail(to: string, subject: string, position = 1): P
 
 export const INBOX_STEP = { timeout: 2 * EMAIL_WAIT_MS + 5000 };
 
-export async function readToken(email: string, position = 1): Promise<string> {
-  const text = await waitForEmail(email, 'Confirm your email', position);
-  const token = /\/confirm-email#([\w-]+)/.exec(text)?.[1];
-  assert.ok(token, 'the email has no confirmation link');
-  return token;
+export async function readCode(email: string, position = 1): Promise<string> {
+  const text = await waitForEmail(email, 'Your CineZone code', position);
+  const code = /^\d{6}$/m.exec(text)?.[0];
+  assert.ok(code, 'the email has no code');
+  return code;
 }
 
 /** Signs up and confirms the email, as most people with an account have. */
 export async function createConfirmedAccount(): Promise<string> {
   const email = newEmail();
   await register(email, VALID_PASSWORD);
-  await openLink(await readToken(email));
+  await enterCode(email, await readCode(email));
   return email;
 }

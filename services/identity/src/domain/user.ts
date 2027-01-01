@@ -1,8 +1,9 @@
 export type Role = 'moviegoer' | 'admin' | 'usher';
 
 export interface EmailConfirmation {
-  /** Only the hash is kept, so a leaked database holds no working links. */
-  tokenHash: string;
+  /** Only the hash is kept, so a leaked database holds no working codes. */
+  codeHash: string;
+  triesLeft: number;
   expiresAt: Date;
 }
 
@@ -11,7 +12,7 @@ export interface User {
   email: string;
   passwordHash: string;
   role: Role;
-  /** The link waiting to be opened, or null once the email is confirmed. */
+  /** The code waiting to be entered, or null once the email is confirmed. */
   emailConfirmation: EmailConfirmation | null;
   createdAt: Date;
 }

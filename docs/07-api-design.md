@@ -5,7 +5,7 @@
 - **Errors:** RFC 9457 problem details (type, title, status, detail, instance) with a stable error code, for example SEAT\_UNAVAILABLE. Server errors carry only a generic message and the request ID. Anything a caller isn’t allowed to see answers 404, never 403.
 - **Pagination:** cursor based (limit, cursor, nextCursor), never offset, so lists stay stable while showtimes are added.
 - **Safe retries:** POST /holds and POST /orders require an Idempotency-Key header; a repeat returns the first response.
-- **Auth:** Bearer access tokens (JWT, 15 minutes), rotating refresh tokens (7 days) stored hashed. The gateway checks the signature; services check roles and ownership.
+- **Auth:** Bearer access tokens (JWT, 15 minutes), rotating refresh tokens stored hashed, which last until someone signs out. The gateway checks the signature; services check roles and ownership.
 - **Tracing:** an X-Request-Id on every request, passed into Kafka headers as the correlationId.
 - **Limits:** RateLimit headers on every response, 429 with Retry-After when exceeded.
 

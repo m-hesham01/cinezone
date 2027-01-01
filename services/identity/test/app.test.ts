@@ -1,18 +1,17 @@
 import request from 'supertest';
-import type { ConfirmEmail } from '../src/application/confirm-email';
+import type { ConfirmEmail, Refusal } from '../src/application/confirm-email';
 import type { RegisterUser } from '../src/application/register-user';
 import type { RefreshSession } from '../src/application/refresh-session';
 import type { SignIn } from '../src/application/sign-in';
 import type { SignOut } from '../src/application/sign-out';
+import type { SignedIn } from '../src/application/start-session';
 import { createApp } from '../src/http/app';
 
-const execute = jest.fn(async () => {});
-const confirm = jest.fn(async ({ token, password }: { token: string; password: string }) => {
-  if (token !== 'unused') return 'link-not-valid';
-  return password === 'right'
-    ? { accessToken: 'access', refreshToken: 'refresh' }
-    : 'wrong-password';
-});
+const execute = jest.fn(async () => 'accepted');
+const confirm = jest.fn(async (): Promise<SignedIn | Refusal> => ({
+  accessToken: 'access',
+  refreshToken: 'refresh',
+}));
 const signIn = jest.fn(async ({ password }: { password: string }) =>
   password === 'right' ? { accessToken: 'access', refreshToken: 'refresh' } : null,
 );
@@ -45,6 +44,14 @@ describe('GET /health', () => {
 });
 
 describe('POST /auth/register', () => {
+  it('answers 429 once the email has had too many codes', async () => {
+    execute.mockResolvedValueOnce('too-many-codes');
+    const response = await request(app).post('/auth/register').send(valid);
+
+    expect(response.status).toBe(429);
+    expect(response.body).toMatchObject({ code: 'TOO_MANY_CODES' });
+  });
+
   it('passes the registration on with the request ID', async () => {
     const response = await request(app).post('/auth/register').send(valid);
 
@@ -69,13 +76,14 @@ describe('POST /auth/register', () => {
 });
 
 describe('POST /auth/confirm-email', () => {
-  const open = (input: object) =>
+  const valid = { email: 'layla@example.com', code: '042815', password: 'right' };
+  const enter = (input: object) =>
     request(app)
       .post('/auth/confirm-email')
-      .send({ token: 'unused', password: 'right', refreshTokenIn: 'cookie', ...input });
+      .send({ ...valid, refreshTokenIn: 'cookie', ...input });
 
-  it('signs in whoever has both the link and the password', async () => {
-    const response = await open({});
+  it('signs in whoever has the right code', async () => {
+    const response = await enter({});
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ accessToken: 'access', expiresInSeconds: 900 });
@@ -83,23 +91,29 @@ describe('POST /auth/confirm-email', () => {
   });
 
   it.each([
-    [{ token: 'used' }, 'LINK_NOT_VALID'],
-    [{ password: 'wrong' }, 'WRONG_PASSWORD'],
-  ])('signs nobody in with %j', async (input, code) => {
-    const response = await open(input);
+    ['code-not-valid', 400, 'CODE_NOT_VALID'],
+    ['new-code-sent', 400, 'NEW_CODE_SENT'],
+    ['sign-up-replaced', 400, 'SIGN_UP_REPLACED'],
+    ['too-many-codes', 429, 'TOO_MANY_CODES'],
+  ] as const)('explains %s and signs nobody in', async (refusal, status, code) => {
+    confirm.mockResolvedValueOnce(refusal);
+    const response = await enter({});
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(status);
     expect(response.body).toMatchObject({ code });
     expect(response.headers).not.toHaveProperty('set-cookie');
   });
 
   it.each([
-    { token: undefined },
-    { token: { $ne: null } },
-    { token: 'x'.repeat(129) },
+    { code: undefined },
+    { code: { $ne: null } },
+    { code: '12345' },
+    { code: '12345a' },
+    { code: '1234567' },
     { password: undefined },
-  ])('refuses %j without looking it up', async (input) => {
-    const response = await open(input);
+    { email: 'layla' },
+  ])('refuses %j without using up a try', async (input) => {
+    const response = await enter(input);
 
     expect(response.status).toBe(400);
     expect(confirm).not.toHaveBeenCalled();

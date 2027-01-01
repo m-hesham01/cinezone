@@ -19,7 +19,7 @@ CineZone is a cross-platform app for booking exact seats across a network of par
 - An unpaid hold frees its seats within 60 seconds of expiring.
 - Ticket email sent within 10 seconds of payment confirmation.
 - The weekly import runs without manual fixes, and admin edits survive it. Every run ends in one admin message, and anything it couldn’t settle is in the review queue.
-- Every Must story and the security suite have passing acceptance tests on staging, and no caller can confirm that an admin route, another user’s booking or an account exists.
+- Every Must story and the security suite have passing acceptance tests on staging, and no caller can confirm that an admin route or another user’s booking exists.
 - Public demo: web build at a URL and mobile build through Expo, showing what’s really on in Egyptian cinemas under made-up cinema names.
 
 ## Personas

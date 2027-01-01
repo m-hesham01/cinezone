@@ -1,49 +1,73 @@
-import { hashToken } from '../domain/one-time-token';
-import type { User } from '../domain/user';
+import type { OutgoingEvent } from '@cinezone/contracts';
+import { normalizeEmail, type EmailConfirmation, type User } from '../domain/user';
+import { codeEmail, type ConfirmationCodes } from './confirmation-codes';
 import type { PasswordVerifier } from './sign-in';
 import type { SignedIn, StartSession } from './start-session';
 
+/** An account whose email still has to be confirmed. */
+type Unconfirmed = User & { emailConfirmation: EmailConfirmation };
+
 export interface ConfirmationStore {
-  /** Whose link this is, if it still works. */
-  findByConfirmation(tokenHash: string, now: Date): Promise<User | null>;
-  /** Uses up the link with this hash, in one step, so it can't work twice. */
-  confirmEmail(tokenHash: string, now: Date): Promise<boolean>;
+  /** Uses up one try, and answers the account if it has a code that still works. */
+  takeTry(email: string, now: Date): Promise<Unconfirmed | null>;
+  /** False if the code was used or replaced in the meantime. */
+  confirmEmail(userId: string, codeHash: string): Promise<boolean>;
+  /** Puts a new code in the place of this one, together with the event that emails it. */
+  replaceCode(user: Unconfirmed, next: EmailConfirmation, event: OutgoingEvent): Promise<void>;
 }
 
 interface Confirmation {
-  token: string;
+  email: string;
+  code: string;
   password: string;
   correlationId: string;
 }
 
-export type ConfirmationResult = SignedIn | 'link-not-valid' | 'wrong-password';
+export type Refusal = 'code-not-valid' | 'new-code-sent' | 'too-many-codes' | 'sign-up-replaced';
+
+interface ConfirmPorts {
+  users: ConfirmationStore;
+  passwords: PasswordVerifier;
+  codes: ConfirmationCodes;
+  startSession: StartSession;
+}
 
 export class ConfirmEmail {
-  constructor(
-    private readonly users: ConfirmationStore,
-    private readonly passwords: PasswordVerifier,
-    private readonly startSession: StartSession,
-  ) {}
+  constructor(private readonly ports: ConfirmPorts) {}
 
-  /**
-   * The link proves whose inbox it is, and the password proves who signed up. Without the second,
-   * a stranger who signed up with someone's address could have them confirm it. A wrong password
-   * doesn't use up the link, so a typo can be corrected.
-   */
-  async execute({ token, password, correlationId }: Confirmation): Promise<ConfirmationResult> {
-    const now = new Date();
-    const tokenHash = hashToken(token);
-    const user = await this.users.findByConfirmation(tokenHash, now);
-    if (!user) return 'link-not-valid';
+  /** The code proves whose inbox it is, and the password that they are the one who signed up. */
+  async execute(input: Confirmation): Promise<SignedIn | Refusal> {
+    const { users, passwords, startSession } = this.ports;
+    // Counted before the code is checked, so trying many at once gains nothing.
+    const user = await users.takeTry(normalizeEmail(input.email), new Date());
+    if (!user) return 'code-not-valid';
 
-    const isRight = await this.passwords.verify(password, user.passwordHash);
-    if (!isRight) return 'wrong-password';
+    const { codeHash, triesLeft } = user.emailConfirmation;
+    const isRightCode = await passwords.verify(input.code, codeHash);
+    if (!isRightCode) {
+      const isLastTry = triesLeft === 0;
+      const refusal = isLastTry ? await this.sendNewCode(user, input) : 'code-not-valid';
+      return refusal;
+    }
 
-    // False if the link was used, or replaced by a new sign-up, while the password was checked.
-    const isConfirmed = await this.users.confirmEmail(tokenHash, now);
-    if (!isConfirmed) return 'link-not-valid';
+    // Someone else signed up with this email since, and this code would confirm their password.
+    const isRightPassword = await passwords.verify(input.password, user.passwordHash);
+    if (!isRightPassword) return 'sign-up-replaced';
 
-    const signedIn = await this.startSession.execute(user, correlationId);
+    const isConfirmed = await users.confirmEmail(user.id, codeHash);
+    if (!isConfirmed) return 'code-not-valid';
+
+    const signedIn = await startSession.execute(user, input.correlationId);
     return signedIn;
+  }
+
+  private async sendNewCode(user: Unconfirmed, { correlationId }: Confirmation): Promise<Refusal> {
+    const issued = await this.ports.codes.issue(user.email);
+    if (!issued) return 'too-many-codes';
+
+    const { code, confirmation } = issued;
+    const event = codeEmail(user, code, correlationId);
+    await this.ports.users.replaceCode(user, confirmation, event);
+    return 'new-code-sent';
   }
 }

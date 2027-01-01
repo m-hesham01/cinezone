@@ -6,8 +6,8 @@ CineZone follows least-information disclosure and defense in depth: every layer 
 
 | Threat | Example | Main controls |
 | --- | --- | --- |
-| Account takeover | Credential stuffing on sign-in | argon2id hashes, generic errors, rate limits and lockout, short access tokens, refresh rotation with reuse detection |
-| Account and route discovery | Probing sign-up, sign-in or /admin to learn what exists | Identical answers and timing for known and unknown emails; 404 for anything the caller can’t see |
+| Account takeover | Credential stuffing on sign-in | argon2id hashes, rate limits and lockout, short access tokens, refresh rotation with reuse detection |
+| Route discovery | Probing /admin to learn what exists | 404 for anything the caller can’t see. Whether an email has an account isn’t hidden ([ADR 0010](adr/0010-codes-and-honest-answers.md)) |
 | Reading other people’s data | Changing a hold or ticket ID in a request | Every query scoped to the caller; random UUIDs, not counting numbers; ownership tests on every endpoint |
 | Injection | {“$ne”: null} in a sign-in body; a script hidden in an imported cinema name | Strict zod schemas that refuse $ and dotted keys, Mongoose filter sanitising, imported text treated as untrusted and escaped on output |
 | Seat hoarding by bots | Holding many seats to block sales | One active hold per user, 6-seat cap, per-user and per-IP limits on holds |
@@ -19,10 +19,10 @@ CineZone follows least-information disclosure and defense in depth: every layer 
 
 ### Controls
 
-- **Responses:** 404 for anything the caller isn’t allowed to see, identical to a real 404; 401 only for a missing or expired token. Sign-in says “Email or password is incorrect” either way, and sign-up and password reset answer the same whether or not the email exists, with a dummy hash so the timing matches.
+- **Responses:** 404 for anything the caller isn’t allowed to see, identical to a real 404; 401 only for a missing or expired token. Sign-in and sign-up say plainly whether an email has an account, because helping people matters more here than hiding it ([ADR 0010](adr/0010-codes-and-honest-answers.md)).
 - **Passwords:** argon2id, which salts every hash; at least 10 characters; common and repetitive passwords refused in the app, using a bundled list ([ADR 0007](adr/0007-password-rules-in-the-app.md)).
 - **Tokens:** access tokens last 15 minutes and are signed with a private key; refresh tokens are random, stored hashed, rotated on every use, and reuse revokes the whole session. The app keeps them in secure storage on phones and in httpOnly cookies on web. Signing out revokes that session.
-- **Emailed links:** confirmation and reset tokens are random, stored hashed, short-lived and single-use. They are never logged or copied to the Messages screen, and a password reset revokes every session.
+- **Emailed codes:** confirmation codes have 6 digits, are stored as argon2id hashes, last 10 minutes, work once and allow 5 tries. An email gets at most 5 an hour. Reset tokens are random, hashed, short-lived and single-use. Neither is ever logged or copied to the Messages screen. Sessions last until someone signs out, and a password reset revokes every session.
 - **Personal details:** only the full name is asked for; phone number, address and date of birth are optional. They stay in Identity, are only shown to their owner, and never go into events or logs.
 - **Input:** strict zod schemas on every body, query and path parameter; request size limits; no raw query building. There’s no SQL in this project; anywhere SQL appears, queries are parameterised.
 - **Form fields:** every field people fill in, admin screens included, checks that its value is the right type and a real one of its kind:

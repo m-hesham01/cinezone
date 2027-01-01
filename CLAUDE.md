@@ -51,7 +51,7 @@ Full rules, with where each applies, are in `docs/05-engineering-principles.md`.
 
 Full rules are in `docs/08-security.md`.
 
-- Anything a caller isn't allowed to see answers **404, never 403**, identical to a real 404. Sign-in, sign-up and password reset answer the same way, in about the same time, whether or not the account exists.
+- Anything a caller isn't allowed to see answers **404, never 403**, identical to a real 404. The one exception is whether an email has an account: sign-in and sign-up say so, to help people along (ADR 0010).
 - Every route declares a permission from `packages/authz`. Each service checks the token and the permission again and puts ownership into the database query itself, so it never trusts the gateway alone.
 - Every form field in the app checks its type and format as people use it, not only when they submit. The service checks again, because the app can be bypassed. Details are under Input in `docs/08-security.md`.
 - Passwords use argon2id. Every body, query and path parameter goes through a strict zod schema, which refuses `$` and dotted keys. Error bodies carry only a generic message and the request ID.

@@ -1,23 +1,33 @@
 import { addRoute, defineRoute, HttpProblem } from '@cinezone/http';
 import { Router } from 'express';
 import { z } from 'zod';
-import type { ConfirmEmail } from '../application/confirm-email';
+import type { ConfirmEmail, Refusal } from '../application/confirm-email';
 import type { RegisterUser } from '../application/register-user';
-import {
-  MAX_EMAIL_LENGTH,
-  MAX_PASSWORD_LENGTH,
-  MAX_TOKEN_LENGTH,
-  MIN_PASSWORD_LENGTH,
-} from './limits';
+import { CODE_LENGTH } from '../domain/confirmation-code';
+import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './limits';
 import { refreshTokenIn, sendTokens, tokens, type TokenLifetimes } from './tokens';
 
-/** The same for a used, expired or made-up link, so nobody learns which links exist. */
-const linkNotValid = () =>
-  new HttpProblem(400, 'LINK_NOT_VALID', 'This link has expired or was already used.');
+const CODE = new RegExp(`^\\d{${CODE_LENGTH}}$`);
 
-/** Only someone who holds the link gets to see this. */
-const wrongPassword = () =>
-  new HttpProblem(400, 'WRONG_PASSWORD', 'That isn’t the password this account was made with.');
+const codeNotValid = () =>
+  new HttpProblem(400, 'CODE_NOT_VALID', 'That code isn’t right, or has expired.');
+
+const newCodeSent = () =>
+  new HttpProblem(400, 'NEW_CODE_SENT', 'Too many wrong tries. We’ve emailed you a new code.');
+
+/** Only someone who entered the right code gets to see this. */
+const signUpReplaced = () =>
+  new HttpProblem(400, 'SIGN_UP_REPLACED', 'Someone else signed up with this email since.');
+
+const tooManyCodes = () =>
+  new HttpProblem(429, 'TOO_MANY_CODES', 'Too many codes for this email. Try again in an hour.');
+
+const REFUSALS: Record<Refusal, () => HttpProblem> = {
+  'code-not-valid': codeNotValid,
+  'new-code-sent': newCodeSent,
+  'sign-up-replaced': signUpReplaced,
+  'too-many-codes': tooManyCodes,
+};
 
 const message = z.object({ message: z.string() });
 
@@ -36,22 +46,24 @@ const register = defineRoute({
       body: message,
     },
   },
+  problems: [tooManyCodes()],
 });
 
 const confirm = defineRoute({
   method: 'post',
   path: '/auth/confirm-email',
   group: 'Accounts',
-  summary: 'Confirm an email with the token from its link, and sign in',
+  summary: 'Confirm an email with the code sent to it, and sign in',
   body: {
-    token: z.string().min(1).max(MAX_TOKEN_LENGTH),
+    email: z.email().max(MAX_EMAIL_LENGTH).meta({ example: 'layla@example.com' }),
+    code: z.string().regex(CODE).meta({ example: '042815' }),
     password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
     refreshTokenIn,
   },
   answers: {
     200: { description: 'The email is confirmed and its owner signed in.', body: tokens },
   },
-  problems: [linkNotValid(), wrongPassword()],
+  problems: [codeNotValid(), newCodeSent(), signUpReplaced(), tooManyCodes()],
 });
 
 /** What the API docs are made from. */
@@ -67,15 +79,15 @@ export function createAuthRoutes({ registerUser, confirmEmail, lifetimes }: Auth
   const routes = Router();
 
   addRoute(routes, register, async (body, res) => {
-    await registerUser.execute({ ...body, correlationId: res.locals.requestId });
+    const result = await registerUser.execute({ ...body, correlationId: res.locals.requestId });
+    if (result === 'too-many-codes') throw tooManyCodes();
     res.status(202).json({ message: 'Check your email to finish signing up' });
   });
 
-  addRoute(routes, confirm, async ({ token, password, refreshTokenIn: place }, res) => {
+  addRoute(routes, confirm, async ({ refreshTokenIn: place, ...confirmation }, res) => {
     const correlationId: string = res.locals.requestId;
-    const result = await confirmEmail.execute({ token, password, correlationId });
-    if (result === 'link-not-valid') throw linkNotValid();
-    if (result === 'wrong-password') throw wrongPassword();
+    const result = await confirmEmail.execute({ ...confirmation, correlationId });
+    if (typeof result === 'string') throw REFUSALS[result]();
     sendTokens(res, result, place, lifetimes);
   });
 

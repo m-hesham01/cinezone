@@ -7,18 +7,24 @@ interface ButtonProps {
   label: string;
   onPress: () => void;
   isBusy?: boolean;
+  /** For the less important choice on a screen. */
+  isQuiet?: boolean;
 }
 
-export function Button({ label, onPress, isBusy = false }: ButtonProps) {
+export function Button({ label, onPress, isBusy = false, isQuiet = false }: ButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ busy: isBusy, disabled: isBusy }}
       disabled={isBusy}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, (pressed || isBusy) && styles.dimmed]}
+      style={({ pressed }) => [
+        styles.button,
+        isQuiet && styles.quiet,
+        (pressed || isBusy) && styles.dimmed,
+      ]}
     >
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, isQuiet && styles.quietLabel]}>{label}</Text>
     </Pressable>
   );
 }
@@ -39,6 +45,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     padding: spacing.medium,
   },
+  quiet: { backgroundColor: 'transparent' },
+  quietLabel: { color: colors.accent },
   dimmed: { opacity: 0.7 },
   label: { color: colors.onAccent, fontFamily: fonts.button, fontSize: 16, textAlign: 'center' },
 });

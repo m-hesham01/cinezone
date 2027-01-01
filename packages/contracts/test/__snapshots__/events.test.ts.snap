@@ -64,12 +64,11 @@ exports[`contracts keeps the published format of AccountEmailRequested 1`] = `
       {
         "additionalProperties": false,
         "properties": {
-          "kind": {
-            "const": "confirm-email",
+          "code": {
             "type": "string",
           },
-          "link": {
-            "format": "uri",
+          "kind": {
+            "const": "confirm-email",
             "type": "string",
           },
           "to": {
@@ -87,7 +86,7 @@ exports[`contracts keeps the published format of AccountEmailRequested 1`] = `
           "kind",
           "userId",
           "to",
-          "link",
+          "code",
         ],
         "type": "object",
       },
@@ -119,7 +118,7 @@ exports[`contracts keeps the published format of AccountEmailRequested 1`] = `
     ],
   },
   "secretFields": [
-    "link",
+    "code",
   ],
   "topic": "identity.email.v1",
   "type": "AccountEmailRequested",

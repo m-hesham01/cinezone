@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { signUp } from '../src/accounts';
 import { API_URL } from '../src/api-url';
+import { EnterCode } from '../src/enter-code';
 import { useSignUpForm } from '../src/sign-up-form';
 import { Button } from '../src/ui/button';
 import { Screen } from '../src/ui/screen';
@@ -10,17 +11,6 @@ import { ErrorMessage, Message, Title } from '../src/ui/text';
 import { TextField } from '../src/ui/text-field';
 
 const TAB_TITLE = 'Create account | CineZone';
-
-function CheckYourEmail({ email }: { email: string }) {
-  return (
-    <Screen tabTitle={TAB_TITLE}>
-      <Title>Check your email to finish signing up</Title>
-      <Message>We’ve emailed {email}.</Message>
-      <Message>The link works once, for 24 hours.</Message>
-      <Message>Lost it? Sign up again for a new one.</Message>
-    </Screen>
-  );
-}
 
 export default function SignUpScreen() {
   const form = useSignUpForm();
@@ -35,8 +25,8 @@ export default function SignUpScreen() {
     if (isValid && !registration.isPending) registration.mutate();
   };
 
-  if (registration.isSuccess) {
-    return <CheckYourEmail email={email.trim()} />;
+  if (registration.data === 'code-sent') {
+    return <EnterCode email={email.trim()} password={password} />;
   }
 
   return (
@@ -63,6 +53,9 @@ export default function SignUpScreen() {
         onSubmitEditing={submit}
       />
       <PasswordFeedback password={password} />
+      {registration.data === 'too-many-codes' && (
+        <ErrorMessage>Too many codes for this email. Please try again in an hour.</ErrorMessage>
+      )}
       {registration.isError && (
         <ErrorMessage>Can’t reach CineZone. Check your connection.</ErrorMessage>
       )}
