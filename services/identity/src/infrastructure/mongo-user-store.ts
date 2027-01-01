@@ -3,6 +3,7 @@ import { Outbox, type OutboxDocument } from '@cinezone/messaging';
 import { Schema, type Connection, type Model } from 'mongoose';
 import type { ConfirmationStore } from '../application/confirm-email';
 import type { UserStore } from '../application/register-user';
+import type { UserFinder } from '../application/refresh-session';
 import type { AccountFinder } from '../application/sign-in';
 import type { User } from '../domain/user';
 
@@ -30,7 +31,7 @@ const IS_UNCLAIMED = {
   ],
 };
 
-export class MongoUserStore implements UserStore, ConfirmationStore, AccountFinder {
+export class MongoUserStore implements UserStore, ConfirmationStore, AccountFinder, UserFinder {
   private readonly users: Model<UserDocument>;
   private readonly outbox: Outbox;
 
@@ -75,7 +76,17 @@ export class MongoUserStore implements UserStore, ConfirmationStore, AccountFind
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    const document = await this.users.findOne({ email }).lean();
+    const user = await this.findOne({ email });
+    return user;
+  }
+
+  async findById(id: string): Promise<User | null> {
+    const user = await this.findOne({ _id: id });
+    return user;
+  }
+
+  private async findOne(filter: { _id: string } | { email: string }): Promise<User | null> {
+    const document = await this.users.findOne(filter).lean();
     if (!document) return null;
 
     const { _id, ...account } = document;

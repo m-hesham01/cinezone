@@ -17,11 +17,21 @@ export const health = defineRoute({
   },
 });
 
+export type ForwardedService = 'identity';
+
+export interface ForwardedRoute {
+  service: ForwardedService;
+  method: 'get' | 'post';
+  path: string;
+  /** Cookies stay behind unless a route asks for them, so no other service ever sees one. */
+  needsCookie?: boolean;
+}
+
 /** What the gateway lets through, and to which service. Nothing else gets past it. */
-export const FORWARDED_ROUTES = [
+export const FORWARDED_ROUTES: readonly ForwardedRoute[] = [
   { service: 'identity', method: 'post', path: '/auth/register' },
   { service: 'identity', method: 'post', path: '/auth/confirm-email' },
   { service: 'identity', method: 'post', path: '/auth/login' },
-] as const;
-
-export type ForwardedService = (typeof FORWARDED_ROUTES)[number]['service'];
+  { service: 'identity', method: 'post', path: '/auth/refresh', needsCookie: true },
+  { service: 'identity', method: 'post', path: '/auth/logout', needsCookie: true },
+];

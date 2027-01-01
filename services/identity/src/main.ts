@@ -11,7 +11,9 @@ import mongoose, { type Connection } from 'mongoose';
 import { pino } from 'pino';
 import { ConfirmEmail } from './application/confirm-email';
 import { RegisterUser } from './application/register-user';
+import { RefreshSession } from './application/refresh-session';
 import { SignIn } from './application/sign-in';
+import { SignOut } from './application/sign-out';
 import { loadConfig, type Config } from './config';
 import { createApp } from './http/app';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher';
@@ -33,7 +35,7 @@ async function start(config: Config): Promise<void> {
     confirmationHours: config.CONFIRMATION_LINK_HOURS,
   });
   const confirmEmail = new ConfirmEmail(users);
-  const signIn = await createSignIn(config, { connection, users, passwords });
+  const sessionUseCases = await createSessionUseCases(config, { connection, users, passwords });
   const database = connection.getClient().db();
   const health = {
     check: () => database.command({ ping: 1 }),
@@ -44,7 +46,7 @@ async function start(config: Config): Promise<void> {
     health,
     registerUser,
     confirmEmail,
-    signIn,
+    ...sessionUseCases,
     accessTokenSeconds: config.ACCESS_TOKEN_SECONDS,
     refreshTokenDays: config.REFRESH_TOKEN_DAYS,
   });
@@ -55,13 +57,14 @@ async function start(config: Config): Promise<void> {
   startServer({ app, port: config.PORT, logger, close });
 }
 
-interface SignInParts {
+interface SessionParts {
   connection: Connection;
   users: MongoUserStore;
   passwords: Argon2PasswordHasher;
 }
 
-async function createSignIn(config: Config, { connection, users, passwords }: SignInParts) {
+async function createSessionUseCases(config: Config, parts: SessionParts) {
+  const { connection, users, passwords } = parts;
   const sessions = new MongoSessionStore(connection);
   await sessions.prepare();
   if (!config.ACCESS_TOKEN_KEY) logger.warn('no ACCESS_TOKEN_KEY, using a temporary one');
@@ -74,7 +77,12 @@ async function createSignIn(config: Config, { connection, users, passwords }: Si
     { accounts: users, passwords, accessTokens, sessions },
     { refreshTokenDays: config.REFRESH_TOKEN_DAYS, decoyHash },
   );
-  return signIn;
+  const refreshSession = new RefreshSession(
+    { users, accessTokens, sessions },
+    config.REFRESH_TOKEN_DAYS,
+  );
+  const signOut = new SignOut(sessions);
+  return { signIn, refreshSession, signOut };
 }
 
 /** Sends what the outbox holds to Kafka. Returns how to stop it. */

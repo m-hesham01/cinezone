@@ -3,6 +3,7 @@ export interface ServiceCall {
   path: string;
   body: unknown;
   requestId: string;
+  cookie?: string;
 }
 
 export interface ServiceAnswer {

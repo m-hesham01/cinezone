@@ -29,8 +29,8 @@ export function createApp({
     res.status(httpStatus).json({ status });
   });
 
-  for (const { service, method, path } of FORWARDED_ROUTES) {
-    api[method](path, forwardTo(services[service], path));
+  for (const route of FORWARDED_ROUTES) {
+    api[route.method](route.path, forwardTo(services[route.service], route));
   }
 
   const routes = Router();

@@ -1,7 +1,9 @@
 import { createPublicKey, randomUUID } from 'node:crypto';
 import { startMongo } from '@cinezone/testing';
 import { jwtVerify } from 'jose';
+import { RefreshSession } from '../src/application/refresh-session';
 import { SignIn } from '../src/application/sign-in';
+import { SignOut } from '../src/application/sign-out';
 import { hashToken } from '../src/domain/one-time-token';
 import { Argon2PasswordHasher } from '../src/infrastructure/argon2-password-hasher';
 import { createTemporaryKey, JwtSigner, readSigningKey } from '../src/infrastructure/jwt-signer';
@@ -16,6 +18,8 @@ const key = readSigningKey(encodedKey);
 
 let mongo: Awaited<ReturnType<typeof startMongo>>;
 let signIn: SignIn;
+let refreshSession: RefreshSession;
+let signOut: SignOut;
 const userId = randomUUID();
 
 beforeAll(async () => {
@@ -32,8 +36,11 @@ beforeAll(async () => {
     emailConfirmation: null,
     createdAt: new Date(),
   } as { _id: string });
+  const accessTokens = new JwtSigner(key, 900);
+  refreshSession = new RefreshSession({ users: accounts, accessTokens, sessions }, 7);
+  signOut = new SignOut(sessions);
   signIn = new SignIn(
-    { accounts, passwords, accessTokens: new JwtSigner(key, 900), sessions },
+    { accounts, passwords, accessTokens, sessions },
     { refreshTokenDays: 7, decoyHash: await passwords.hash('nobody') },
   );
 });
@@ -86,4 +93,63 @@ it('has MongoDB delete tokens once they expire', async () => {
   expect(indexes).toContainEqual(
     expect.objectContaining({ key: { expiresAt: 1 }, expireAfterSeconds: 0 }),
   );
+});
+
+describe('staying signed in', () => {
+  const start = async () => (await signLaylaIn())?.refreshToken ?? '';
+  const refresh = async (refreshToken: string) => {
+    const refreshed = await refreshSession.execute({ refreshToken, correlationId: randomUUID() });
+    return refreshed?.refreshToken;
+  };
+  const reuses = () =>
+    mongo.connection.collection('outbox').countDocuments({
+      'event.data.kind': 'refresh-token-reused',
+      'event.data.actorId': userId,
+    });
+
+  it('swaps a token for a new one that works too', async () => {
+    const second = await refresh(await start());
+    const third = await refresh(second ?? '');
+
+    expect(third).toMatch(/^[\w-]{43}$/);
+    expect(third).not.toBe(second);
+  });
+
+  it('ends the session, and records it, when a used token comes back', async () => {
+    const [first, otherDevice] = [await start(), await start()];
+    const second = await refresh(first);
+    const before = await reuses();
+
+    expect(await refresh(first)).toBeUndefined();
+    expect(await refresh(second ?? '')).toBeUndefined();
+    expect(await reuses()).toBe(before + 1);
+    expect(await refresh(otherDevice)).toBeDefined();
+  });
+
+  it('never gives two people a working token, even when they use it at once', async () => {
+    const first = await start();
+    const answers = await Promise.all(Array.from({ length: 6 }, () => refresh(first)));
+    const winners = answers.filter((token) => token !== undefined);
+
+    expect(winners).toHaveLength(1);
+    expect(await refresh(winners[0] ?? '')).toBeUndefined();
+  });
+
+  it('refuses an expired token without calling it stolen', async () => {
+    const first = await start();
+    const before = await reuses();
+    const expired = { $set: { expiresAt: new Date(Date.now() - 1) } };
+    await tokens().updateOne({ _id: hashToken(first) }, expired);
+
+    expect(await refresh(first)).toBeUndefined();
+    expect(await reuses()).toBe(before);
+  });
+
+  it('signs out one device and leaves the others', async () => {
+    const [phone, laptop] = [await start(), await start()];
+    await signOut.execute(phone);
+
+    expect(await refresh(phone)).toBeUndefined();
+    expect(await refresh(laptop)).toBeDefined();
+  });
 });

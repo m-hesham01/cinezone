@@ -53,6 +53,16 @@ describe('forwarding to a service', () => {
     expect(response.headers).not.toHaveProperty('x-internal');
   });
 
+  it('only passes cookies to the routes that need them', async () => {
+    const send = (path: string) =>
+      request(createGateway()).post(`/api/v1${path}`).set('Cookie', 'refresh_token=x').send({});
+    await send('/auth/refresh');
+    expect(received.headers.cookie).toBe('refresh_token=x');
+
+    await send('/auth/register');
+    expect(received.headers).not.toHaveProperty('cookie');
+  });
+
   it('answers a generic error when the service is down', async () => {
     const gateway = createGateway();
     const { port } = identity.address() as AddressInfo;

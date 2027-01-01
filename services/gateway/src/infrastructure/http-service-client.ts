@@ -10,10 +10,11 @@ export class HttpServiceClient implements ServiceClient {
   ) {}
 
   /** Sends only what is listed here, so headers a client made up never get past the gateway. */
-  async send({ method, path, body, requestId }: ServiceCall): Promise<ServiceAnswer> {
+  async send({ method, path, body, requestId, cookie }: ServiceCall): Promise<ServiceAnswer> {
+    const requestHeaders = { 'Content-Type': 'application/json', 'X-Request-Id': requestId };
     const response = await fetch(new URL(path, this.baseUrl), {
       method,
-      headers: { 'Content-Type': 'application/json', 'X-Request-Id': requestId },
+      headers: cookie ? { ...requestHeaders, Cookie: cookie } : requestHeaders,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(this.timeoutMs),
     });

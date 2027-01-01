@@ -25,3 +25,35 @@ Feature: US-02 Sign in and stay signed in
     When she signs in
     And someone signs in with an email that has no account
     Then both get "Email or password is incorrect" in about the same time
+
+  @inbox
+  Scenario: Access token refresh
+    Given Layla is signed in
+    When the app calls the API with her refresh token
+    Then she gets a new access token and a new refresh token
+    And the old refresh token no longer works
+
+  @inbox
+  Scenario: A stolen refresh token is reused
+    Given Layla is signed in
+    And her refresh token was already used once
+    When anyone presents it again
+    Then every token from that sign-in stops working
+
+  @inbox
+  Scenario: Staying signed in from a browser
+    Given Layla signed in from a browser
+    When the browser sends her cookie back
+    Then she gets a new access token, and a new cookie
+
+  @inbox
+  Scenario: Signing out ends the session
+    Given Layla is signed in
+    And she is signed in on another device
+    When she signs out
+    Then that session's refresh token no longer works
+    And her other device stays signed in
+
+  Scenario: A made-up refresh token gives nothing away
+    When anyone presents a made-up refresh token
+    Then they are told to sign in again
