@@ -3,7 +3,7 @@
 
 # Shared by every service, and only rebuilt when a package.json, the lockfile or the workspace
 # settings change. The filters leave out the mobile app and its dependencies.
-FROM node:22-alpine AS dependencies
+FROM node:26-alpine AS dependencies
 WORKDIR /repo
 COPY --parents package.json pnpm-lock.yaml pnpm-workspace.yaml patches packages/*/package.json services/*/package.json ./
 RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
@@ -17,7 +17,7 @@ COPY services ./services
 RUN pnpm --filter "@cinezone/$SERVICE..." run build \
   && pnpm --filter "@cinezone/$SERVICE" deploy --legacy --prod --prefer-offline --ignore-scripts /app
 
-FROM node:22-alpine
+FROM node:26-alpine
 ENV NODE_ENV=production
 # Take security fixes the base image does not have yet, and remove npm, which is only needed to build.
 RUN apk upgrade --no-cache \
