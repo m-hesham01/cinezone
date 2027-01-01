@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View, type TextStyle } from 'react-native';
 import { fonts } from './fonts';
 import { ErrorMessage } from './text';
 import { colors, CORNER, spacing } from './theme';
 
 const BOX_HEIGHT = 60;
-/** Wider than a whole code, so its digits always stay out of sight. */
-const HIDDEN_WIDTH = 120;
+const INPUT_FONT_SIZE = 16;
+/** Squeezes the clear digits together at the start of the first box, about a pixel each. */
+const SQUEEZED = -8;
+
+/** Only for browsers, so React Native's types don't know them. The next box shows the focus. */
+const WEB_STYLE = { caretColor: colors.field, outlineStyle: 'none' } as unknown as TextStyle;
 
 interface CodeFieldProps {
   label: string;
@@ -20,6 +24,9 @@ interface CodeFieldProps {
 /**
  * One box per digit, drawn behind a single clear field. With one field, pasting, deleting, screen
  * readers and the code a phone suggests from an email all work as usual.
+ *
+ * Safari on iPhones hangs its Paste menu on the cursor, and shows none when the cursor is clear or out
+ * of sight. So it stays inside the first box, in the colour of the box.
  */
 export function CodeField({ label, length, value, error, ...input }: CodeFieldProps) {
   const [isFocused, setIsFocused] = useState(false);
@@ -50,11 +57,10 @@ export function CodeField({ label, length, value, error, ...input }: CodeFieldPr
           inputMode="numeric"
           autoComplete="one-time-code"
           autoFocus
-          caretHidden
-          selectionColor="transparent"
+          selectionColor={colors.field}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
-          style={styles.input}
+          style={[styles.input, WEB_STYLE]}
         />
       </View>
       {error !== undefined && <ErrorMessage>{error}</ErrorMessage>}
@@ -65,7 +71,7 @@ export function CodeField({ label, length, value, error, ...input }: CodeFieldPr
 const styles = StyleSheet.create({
   field: { gap: spacing.small },
   label: { color: colors.text, fontFamily: fonts.label, fontSize: 15 },
-  row: { flexDirection: 'row', gap: spacing.small, overflow: 'hidden' },
+  row: { flexDirection: 'row', gap: spacing.small },
   box: {
     flex: 1,
     height: BOX_HEIGHT,
@@ -79,19 +85,20 @@ const styles = StyleSheet.create({
   invalid: { borderColor: colors.error },
   next: { borderColor: colors.accent, borderWidth: 2 },
   digit: { color: colors.text, fontFamily: fonts.label, fontSize: 24 },
-  // Starts left of the boxes, so a tap on any of them lands after the last digit.
+  // Its digits take almost no room, so a tap on any box lands after the last one.
   input: {
     position: 'absolute',
     top: 0,
     bottom: 0,
-    left: -HIDDEN_WIDTH,
+    left: 0,
     right: 0,
     padding: 0,
+    paddingLeft: spacing.small,
     backgroundColor: 'transparent',
     color: 'transparent',
-    fontSize: 16,
+    fontSize: INPUT_FONT_SIZE,
+    letterSpacing: SQUEEZED,
     // As tall as the boxes: on Macs, a click above the text would land before the first digit.
     lineHeight: BOX_HEIGHT,
-    outlineWidth: 0,
   },
 });
