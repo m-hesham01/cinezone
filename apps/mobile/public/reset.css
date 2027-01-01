@@ -20,3 +20,9 @@ body {
   flex: 1;
   height: 100%;
 }
+
+/* Shows which field, button or link is selected. The browser's own outline is too dark to see. */
+:focus-visible {
+  outline: 2px solid #ffb938;
+  outline-offset: 2px;
+}
