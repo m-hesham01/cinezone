@@ -1,20 +1,22 @@
 import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
 import {
+  enterCode,
   newEmail,
-  openLink,
+  post,
   register,
   SAME_TIME_MS,
   VALID_PASSWORD,
+  wrongCode,
   type Answer,
 } from '../support/api.ts';
-import { EMAIL_WAIT_MS, INBOX_STEP, readToken, waitForEmail } from '../support/inbox.ts';
+import { EMAIL_WAIT_MS, INBOX_STEP, readCode, waitForEmail } from '../support/inbox.ts';
 
 interface RegisterWorld {
   email: string;
   firstAnswer: Answer;
   answer: Answer;
-  token: string;
+  code: string;
 }
 
 Given('no account exists for Layla', function (this: RegisterWorld) {
@@ -63,15 +65,6 @@ Then('the answer is a generic 400', function (this: RegisterWorld) {
 });
 
 Then(
-  'a confirmation link reaches her inbox',
-  { timeout: EMAIL_WAIT_MS + 5000 },
-  async function (this: RegisterWorld) {
-    const text = await waitForEmail(this.email, 'Confirm your email');
-    assert.match(text, /\/confirm-email#[\w-]{43}/);
-  },
-);
-
-Then(
   'she gets an email saying someone tried to sign up with her address',
   { timeout: EMAIL_WAIT_MS + 5000 },
   async function (this: RegisterWorld) {
@@ -83,54 +76,85 @@ Then(
 async function signUp(world: RegisterWorld): Promise<void> {
   world.email = newEmail();
   await register(world.email, VALID_PASSWORD);
-  world.token = await readToken(world.email);
+  world.code = await readCode(world.email);
 }
 
-async function assertLikeMadeUp(token: string): Promise<void> {
-  const [answer, madeUp] = await Promise.all([openLink(token), openLink('made-up')]);
-  assert.equal(answer.status, 400);
-  // The instance is the request's own ID, so it always differs.
-  assert.deepEqual({ ...answer.body, instance: '' }, { ...madeUp.body, instance: '' });
-}
-
-Given('Layla has an unused confirmation link', INBOX_STEP, async function (this: RegisterWorld) {
-  await signUp(this);
-});
+Given(
+  'Layla has signed up and been emailed a 6-digit code',
+  INBOX_STEP,
+  async function (this: RegisterWorld) {
+    await signUp(this);
+  },
+);
 
 Given('Layla has confirmed her account', INBOX_STEP, async function (this: RegisterWorld) {
   await signUp(this);
-  await openLink(this.token);
+  await enterCode(this.email, this.code);
 });
 
-When('she opens it', async function (this: RegisterWorld) {
-  this.answer = await openLink(this.token);
-});
-
-When('someone opens a made-up link', async function (this: RegisterWorld) {
-  this.answer = await openLink('made-up');
-});
-
-When(
-  'she registers again and opens the new link',
+Given(
+  'someone else signed up with her email since',
   INBOX_STEP,
   async function (this: RegisterWorld) {
-    await register(this.email, VALID_PASSWORD);
-    this.answer = await openLink(await readToken(this.email, 2));
+    await register(this.email, 'password-of-a-stranger');
+    this.code = await readCode(this.email, 2);
   },
 );
 
-Then('her email is confirmed', function (this: RegisterWorld) {
+Given(
+  "Layla's email has had {int} codes this hour",
+  async function (this: RegisterWorld, count: number) {
+    this.email = newEmail();
+    for (let sent = 0; sent < count; sent += 1) await register(this.email, VALID_PASSWORD);
+  },
+);
+
+When(/^she enters the (?:newest )?code$/, async function (this: RegisterWorld) {
+  this.answer = await enterCode(this.email, this.code);
+});
+
+When('a wrong code is entered {int} times', async function (this: RegisterWorld, count: number) {
+  for (let tried = 0; tried < count; tried += 1) {
+    this.answer = await enterCode(this.email, wrongCode(this.code));
+  }
+  assert.equal(this.answer.body.code, 'NEW_CODE_SENT');
+});
+
+When('she asks for a new code', async function (this: RegisterWorld) {
+  this.answer = await register(this.email, VALID_PASSWORD);
+});
+
+Then('her email is confirmed and she is signed in', function (this: RegisterWorld) {
   assert.equal(this.answer.status, 200);
-  assert.deepEqual(this.answer.body, { message: 'Your email is confirmed' });
+  assert.ok(this.answer.body.accessToken);
+  assert.ok(this.answer.body.refreshToken);
 });
 
 Then(
-  /^opening the (?:same link again|first link) shows the same message as a made-up link$/,
+  /^the (?:code doesn't work again|first code no longer works)$/,
+  INBOX_STEP,
   async function (this: RegisterWorld) {
-    await assertLikeMadeUp(this.token);
+    const answer = await enterCode(this.email, this.code);
+    assert.equal(answer.body.code, 'CODE_NOT_VALID');
   },
 );
 
-Then('they see {string}', function (this: RegisterWorld, title: string) {
-  assert.equal(this.answer.body.title, title);
+Then('the new code in her inbox does', INBOX_STEP, async function (this: RegisterWorld) {
+  const answer = await enterCode(this.email, await readCode(this.email, 2));
+  assert.equal(answer.status, 200);
+});
+
+Then(
+  "her email isn't confirmed, and she is told to get a new code",
+  async function (this: RegisterWorld) {
+    assert.equal(this.answer.body.code, 'SIGN_UP_REPLACED');
+    const signIn = { email: this.email, password: VALID_PASSWORD, refreshTokenIn: 'body' };
+    const { body } = await post('login', signIn);
+    assert.equal(body.code, 'SIGN_IN_FAILED');
+  },
+);
+
+Then('she is asked to try again in an hour', function (this: RegisterWorld) {
+  assert.equal(this.answer.status, 429);
+  assert.equal(this.answer.body.code, 'TOO_MANY_CODES');
 });

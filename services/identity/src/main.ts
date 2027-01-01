@@ -10,14 +10,17 @@ import {
 import mongoose, { type Connection } from 'mongoose';
 import { pino } from 'pino';
 import { ConfirmEmail } from './application/confirm-email';
+import { ConfirmationCodes } from './application/confirmation-codes';
 import { RegisterUser } from './application/register-user';
 import { RefreshSession } from './application/refresh-session';
 import { SignIn } from './application/sign-in';
 import { SignOut } from './application/sign-out';
+import { StartSession } from './application/start-session';
 import { loadConfig, type Config } from './config';
 import { createApp } from './http/app';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher';
 import { createTemporaryKey, JwtSigner, readSigningKey } from './infrastructure/jwt-signer';
+import { MongoCodeLimiter } from './infrastructure/mongo-code-limiter';
 import { MongoSessionStore } from './infrastructure/mongo-session-store';
 import { MongoUserStore } from './infrastructure/mongo-user-store';
 
@@ -30,12 +33,19 @@ async function start(config: Config): Promise<void> {
   const stopPublishing = await startPublishing(config, connection);
 
   const passwords = new Argon2PasswordHasher();
-  const registerUser = new RegisterUser(users, passwords, {
-    appUrl: config.APP_URL,
-    confirmationHours: config.CONFIRMATION_LINK_HOURS,
+  const limiter = new MongoCodeLimiter(connection, config.CONFIRMATION_CODES_PER_HOUR);
+  await limiter.prepare();
+  const codes = new ConfirmationCodes(limiter, passwords, {
+    validMinutes: config.CONFIRMATION_CODE_MINUTES,
+    attempts: config.CONFIRMATION_CODE_ATTEMPTS,
   });
-  const confirmEmail = new ConfirmEmail(users);
-  const sessionUseCases = await createSessionUseCases(config, { connection, users, passwords });
+  const registerUser = new RegisterUser(users, passwords, codes);
+  const sessionUseCases = await createSessionUseCases(config, {
+    connection,
+    users,
+    passwords,
+    codes,
+  });
   const database = connection.getClient().db();
   const health = {
     check: () => database.command({ ping: 1 }),
@@ -45,10 +55,11 @@ async function start(config: Config): Promise<void> {
     logger,
     health,
     registerUser,
-    confirmEmail,
     ...sessionUseCases,
-    accessTokenSeconds: config.ACCESS_TOKEN_SECONDS,
-    refreshTokenDays: config.REFRESH_TOKEN_DAYS,
+    lifetimes: {
+      accessTokenSeconds: config.ACCESS_TOKEN_SECONDS,
+      refreshTokenDays: config.REFRESH_TOKEN_DAYS,
+    },
   });
   const close = async () => {
     await stopPublishing();
@@ -61,10 +72,11 @@ interface SessionParts {
   connection: Connection;
   users: MongoUserStore;
   passwords: Argon2PasswordHasher;
+  codes: ConfirmationCodes;
 }
 
 async function createSessionUseCases(config: Config, parts: SessionParts) {
-  const { connection, users, passwords } = parts;
+  const { connection, users, passwords, codes } = parts;
   const sessions = new MongoSessionStore(connection);
   await sessions.prepare();
   if (!config.ACCESS_TOKEN_KEY) logger.warn('no ACCESS_TOKEN_KEY, using a temporary one');
@@ -73,16 +85,15 @@ async function createSessionUseCases(config: Config, parts: SessionParts) {
     : createTemporaryKey();
   const accessTokens = new JwtSigner(key, config.ACCESS_TOKEN_SECONDS);
   const decoyHash = await passwords.hash(randomUUID());
-  const signIn = new SignIn(
-    { accounts: users, passwords, accessTokens, sessions },
-    { refreshTokenDays: config.REFRESH_TOKEN_DAYS, decoyHash },
-  );
+  const startSession = new StartSession(accessTokens, sessions, config.REFRESH_TOKEN_DAYS);
+  const signIn = new SignIn({ accounts: users, passwords, startSession }, decoyHash);
+  const confirmEmail = new ConfirmEmail({ users, passwords, codes, startSession });
   const refreshSession = new RefreshSession(
     { users, accessTokens, sessions },
     config.REFRESH_TOKEN_DAYS,
   );
   const signOut = new SignOut(sessions);
-  return { signIn, refreshSession, signOut };
+  return { signIn, confirmEmail, refreshSession, signOut };
 }
 
 /** Sends what the outbox holds to Kafka. Returns how to stop it. */

@@ -45,17 +45,17 @@ describe('Dispatcher', () => {
 });
 
 describe('EmailChannel', () => {
-  it('sends the confirmation link as text and as safe HTML', async () => {
+  it('sends the code as text and as safe HTML', async () => {
     const send = jest.fn();
-    const link = 'https://cinezone.test/confirm-email#a"><script>';
-    await new EmailChannel({ send }).send(recipient, { kind: 'confirm-email', link });
+    const code = '<042815>';
+    await new EmailChannel({ send }).send(recipient, { kind: 'confirm-email', code });
 
     const email = send.mock.calls[0][0];
     expect(email).toMatchObject({
       to: recipient.email,
-      subject: 'Confirm your email for CineZone',
+      subject: 'Your CineZone code',
     });
-    expect(email.text).toContain(link);
-    expect(email.html).toContain('#a&quot;&gt;&lt;script&gt;"');
+    expect(email.text).toContain(code);
+    expect(email.html).toContain('<p>&lt;042815&gt;</p>');
   });
 });

@@ -2,7 +2,7 @@ import { AuditRecorded, createEvent, type OutgoingEvent } from '@cinezone/contra
 import { hashToken } from '../domain/one-time-token';
 import { createRefreshToken, type RefreshToken } from '../domain/refresh-token';
 import type { User } from '../domain/user';
-import type { AccessTokenSigner, SignedIn } from './sign-in';
+import type { AccessTokenSigner, SignedIn } from './start-session';
 
 interface Swap {
   presentedHash: string;

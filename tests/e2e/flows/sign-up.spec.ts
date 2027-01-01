@@ -3,9 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 const INBOX_URL = process.env.INBOX_URL ?? 'http://localhost:8025';
 const PASSWORD = 'popcorn-and-trailers';
-const CHECK_YOUR_EMAIL = 'Check your email to finish signing up';
+const ENTER_YOUR_CODE = 'Enter your code';
 const EMAIL_NOT_VALID = 'Please enter a valid email address';
-const LINK_NOT_VALID = 'This link has expired or was already used.';
 
 async function signUp(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/');
@@ -15,41 +14,66 @@ async function signUp(page: Page, email: string, password: string): Promise<void
   await page.getByRole('button', { name: 'Create account' }).click();
 }
 
-/** The path and token of the emailed link, or nothing while the email is on its way. */
-async function findLink(email: string): Promise<string | undefined> {
+/** The codes emailed so far, newest first. */
+async function findCodes(email: string): Promise<string[]> {
   const found = await fetch(`${INBOX_URL}/api/v1/search?query=to:${email}`);
   const { messages } = (await found.json()) as { messages: { ID: string }[] };
-  const id = messages[0]?.ID;
-  if (!id) return undefined;
-
-  const message = await fetch(`${INBOX_URL}/api/v1/message/${id}`);
-  const { Text: text } = (await message.json()) as { Text: string };
-  const link = /\/confirm-email#[\w-]+/.exec(text)?.[0];
-  return link;
+  const codes = messages.map(async ({ ID: id }) => {
+    const message = await fetch(`${INBOX_URL}/api/v1/message/${id}`);
+    const { Text: text } = (await message.json()) as { Text: string };
+    const code = /^\d{6}$/m.exec(text)?.[0] ?? '';
+    return code;
+  });
+  const result = await Promise.all(codes);
+  return result;
 }
 
-test('Layla signs up, opens the emailed link, and it works once', async ({ page }) => {
+/** Waits for this many codes to arrive, and answers the newest. */
+async function readNewestCode(email: string, count: number): Promise<string> {
+  const arrived = async () => (await findCodes(email)).length;
+  await expect.poll(arrived, { timeout: 15_000 }).toBe(count);
+  const [newest = ''] = await findCodes(email);
+  return newest;
+}
+
+test('Layla signs up, asks for a new code, and pastes it', async ({ page }) => {
+  await page.clock.install();
   const email = `layla-${randomUUID()}@example.com`;
   await signUp(page, email, PASSWORD);
-  await expect(page.getByText(CHECK_YOUR_EMAIL)).toBeVisible();
+  await expect(page.getByText(ENTER_YOUR_CODE)).toBeVisible();
+  const first = await readNewestCode(email, 1);
 
-  await expect.poll(() => findLink(email), { timeout: 15_000 }).toBeDefined();
-  const link = (await findLink(email)) ?? '';
-  await page.goto(link);
+  const field = page.getByLabel('Code');
+  await field.fill('12ab3');
+  await expect(field).toHaveValue('123');
+  // A tap anywhere on the boxes carries on after the last digit.
+  for (const [y, digit] of [
+    [3, '4'],
+    [30, '5'],
+    [57, '6'],
+  ] as const) {
+    await field.click({ position: { x: 130, y } });
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type(digit);
+    await expect(field).toHaveValue(`12${digit}`);
+  }
+  await page.getByRole('button', { name: 'Confirm email' }).click();
+  await expect(page.getByText('Please enter all 6 digits')).toBeVisible();
+
+  const waiting = page.getByRole('button', { name: /^Resend code in 0:\d\d$/ });
+  await expect(waiting).toBeDisabled();
+  await page.clock.fastForward('01:00');
+  await page.getByRole('button', { name: 'Resend code', exact: true }).click();
+  await expect(page.getByText('We’ve emailed a new code')).toBeVisible();
+  await expect(waiting).toBeDisabled();
+  const second = await readNewestCode(email, 2);
+  test.skip(first === second, 'the two random codes happen to be the same');
+
+  await field.fill(first);
+  await expect(page.getByText('That code isn’t right, or has expired.')).toBeVisible();
+
+  await field.fill(`${second.slice(0, 3)} ${second.slice(3)}`);
   await expect(page.getByText('Your email is confirmed')).toBeVisible();
-
-  await page.reload();
-  await expect(page.getByText(LINK_NOT_VALID)).toBeVisible();
-});
-
-test('a link without a token is not valid', async ({ page }) => {
-  await page.goto('/confirm-email');
-
-  await expect(page.getByText(LINK_NOT_VALID)).toBeVisible();
-  await expect(page).toHaveTitle('Confirm your email | CineZone');
-
-  await page.getByRole('link', { name: 'CineZone home' }).click();
-  await expect(page).toHaveTitle('CineZone');
 });
 
 test('mistakes are explained before anything is sent', async ({ page }) => {
@@ -71,7 +95,7 @@ test('signing up can be tried again after losing the connection', async ({ page 
 
   await page.unroute('**/auth/register');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByText(CHECK_YOUR_EMAIL)).toBeVisible();
+  await expect(page.getByText(ENTER_YOUR_CODE)).toBeVisible();
 });
 
 test('the password feedback follows every key', async ({ page }) => {

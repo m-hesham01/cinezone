@@ -1,6 +1,6 @@
 import type { OutgoingEvent } from '@cinezone/contracts';
 import { Outbox, type OutboxDocument } from '@cinezone/messaging';
-import { Schema, type Connection, type Model } from 'mongoose';
+import { Schema, type Connection, type Model, type QueryFilter } from 'mongoose';
 import type { ConfirmationStore } from '../application/confirm-email';
 import type { UserStore } from '../application/register-user';
 import type { UserFinder } from '../application/refresh-session';
@@ -15,13 +15,11 @@ const userSchema = new Schema<UserDocument>({
   passwordHash: { type: String, required: true },
   role: { type: String, required: true, enum: ['moviegoer', 'admin', 'usher'] },
   emailConfirmation: {
-    type: new Schema({ tokenHash: String, expiresAt: Date }, { _id: false }),
+    type: new Schema({ codeHash: String, attemptsLeft: Number, expiresAt: Date }, { _id: false }),
     default: null,
   },
   createdAt: { type: Date, required: true },
 });
-
-userSchema.index({ 'emailConfirmation.tokenHash': 1 }, { sparse: true });
 
 /** Whether a sign-up may set the password: nobody has the email yet, or nobody confirmed it. */
 const IS_UNCLAIMED = {
@@ -85,7 +83,7 @@ export class MongoUserStore implements UserStore, ConfirmationStore, AccountFind
     return user;
   }
 
-  private async findOne(filter: { _id: string } | { email: string }): Promise<User | null> {
+  private async findOne(filter: QueryFilter<UserDocument>): Promise<User | null> {
     const document = await this.users.findOne(filter).lean();
     if (!document) return null;
 
@@ -93,15 +91,41 @@ export class MongoUserStore implements UserStore, ConfirmationStore, AccountFind
     return { id: _id, ...account };
   }
 
-  async confirmEmail(tokenHash: string, now: Date): Promise<boolean> {
+  async takeAttempt(email: string, now: Date) {
+    const waiting = {
+      email,
+      'emailConfirmation.attemptsLeft': { $gt: 0 },
+      'emailConfirmation.expiresAt': { $gt: now },
+    };
+    const oneLess = { $inc: { 'emailConfirmation.attemptsLeft': -1 } };
+    const document = await this.users
+      .findOneAndUpdate(waiting, oneLess, { returnDocument: 'after' })
+      .lean();
+    if (!document?.emailConfirmation) return null;
+
+    const { _id, emailConfirmation, ...account } = document;
+    return { id: _id, emailConfirmation, ...account };
+  }
+
+  async confirmEmail(userId: string, codeHash: string): Promise<boolean> {
     const { modifiedCount } = await this.users.updateOne(
-      {
-        'emailConfirmation.tokenHash': tokenHash,
-        'emailConfirmation.expiresAt': { $gt: now },
-      },
+      { _id: userId, 'emailConfirmation.codeHash': codeHash },
       { $set: { emailConfirmation: null } },
     );
     const isConfirmed = modifiedCount === 1;
     return isConfirmed;
+  }
+
+  async replaceCode(...[user, next, event]: Parameters<ConfirmationStore['replaceCode']>) {
+    const { codeHash } = user.emailConfirmation;
+    await this.connection.transaction(async (session) => {
+      const { modifiedCount } = await this.users.updateOne(
+        { _id: user.id, 'emailConfirmation.codeHash': codeHash },
+        { $set: { emailConfirmation: next } },
+        { session },
+      );
+      // Signing up again may have sent a newer code already, and then that one counts.
+      if (modifiedCount === 1) await this.outbox.add([event], session);
+    });
   }
 }

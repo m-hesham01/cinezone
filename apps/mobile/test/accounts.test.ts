@@ -25,6 +25,12 @@ describe('findMistakes', () => {
 describe('signUp', () => {
   const account = { email: ' layla@example.com', password: 'a-long-password' };
 
+  it('tells when the email has had too many codes', async () => {
+    answer(429, { code: 'TOO_MANY_CODES' });
+
+    expect(await signUp(API, account)).toBe('too-many-codes');
+  });
+
   it('sends the email without the spaces around it', async () => {
     answer(202);
     await signUp(API, account);
@@ -42,18 +48,23 @@ describe('signUp', () => {
 });
 
 describe('confirmEmail', () => {
+  const confirmation = { email: 'layla@example.com', code: '042815', password: 'a-long-password' };
+
   it.each([
-    [200, {}, true],
-    [400, { code: 'LINK_NOT_VALID' }, false],
-  ])('reads a %i answer', async (status, body, isConfirmed) => {
+    [200, {}, 'confirmed'],
+    [400, { code: 'CODE_NOT_VALID' }, 'code-not-valid'],
+    [400, { code: 'NEW_CODE_SENT' }, 'new-code-sent'],
+    [400, { code: 'SIGN_UP_REPLACED' }, 'sign-up-replaced'],
+    [429, { code: 'TOO_MANY_CODES' }, 'too-many-codes'],
+  ])('reads a %i answer with %j', async (status, body, result) => {
     answer(status, body);
 
-    expect(await confirmEmail(API, 'token')).toBe(isConfirmed);
+    expect(await confirmEmail(API, confirmation)).toBe(result);
   });
 
-  it('does not call a link invalid when it could not be checked', async () => {
+  it('does not call a code wrong when it could not be checked', async () => {
     answer(503, { code: 'UNAVAILABLE' });
 
-    await expect(confirmEmail(API, 'token')).rejects.toThrow('503');
+    await expect(confirmEmail(API, confirmation)).rejects.toThrow('503');
   });
 });

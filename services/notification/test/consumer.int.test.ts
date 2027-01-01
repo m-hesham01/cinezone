@@ -32,21 +32,21 @@ afterAll(async () => {
 });
 
 function emailEvent(to: string) {
-  const link = 'https://cinezone.test/confirm-email#token';
-  const data = { kind: 'confirm-email', userId: randomUUID(), to, link } as const;
+  const code = '042815';
+  const data = { kind: 'confirm-email', userId: randomUUID(), to, code } as const;
   const correlationId = randomUUID();
   const event = createEvent(AccountEmailRequested, { producer: 'identity', correlationId, data });
   return { topic: AccountEmailRequested.topic, key: data.userId, event };
 }
 
-it('emails the link once, even when the event arrives twice, and keeps no copy of it', async () => {
+it('emails the code once, even when the event arrives twice, and keeps no copy of it', async () => {
   const layla = emailEvent('layla@example.com');
   await publisher.publish([layla, layla, emailEvent('omar@example.com')]);
   await waitUntil(async () => (await mailpit.findEmails('omar@example.com')).length === 1);
 
   const emails = await mailpit.findEmails('layla@example.com');
   expect(emails).toHaveLength(1);
-  expect(emails[0]).toMatchObject({ Subject: 'Confirm your email for CineZone' });
+  expect(emails[0]).toMatchObject({ Subject: 'Your CineZone code' });
   const deliveries = await mongo.connection.collection('deliveries').find().toArray();
   expect(deliveries).toHaveLength(2);
   expect(JSON.stringify(deliveries)).not.toMatch(/token|@example/);

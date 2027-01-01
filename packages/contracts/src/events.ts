@@ -29,18 +29,23 @@ export const UserRegistered = defineEvent({
   }),
 });
 
-/** A confirmation link is no use after a day, so its event isn't kept longer either. */
+/** A code is no use after a few minutes, and nobody waits a day for an email, so its event isn't kept longer either. */
 const ACCOUNT_EMAIL_RETENTION_HOURS = 24;
 
-/** Asks for an email about someone's account. A link works once, so never log it. */
+/** Asks for an email about someone's account. A code lets its owner in, so never log it. */
 export const AccountEmailRequested = defineEvent({
   type: 'AccountEmailRequested',
   version: 1,
   topic: 'identity.email.v1',
   retentionHours: ACCOUNT_EMAIL_RETENTION_HOURS,
-  secretFields: ['link'],
+  secretFields: ['code'],
   data: z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('confirm-email'), userId: z.uuid(), to: z.email(), link: z.url() }),
+    z.object({
+      kind: z.literal('confirm-email'),
+      userId: z.uuid(),
+      to: z.email(),
+      code: z.string(),
+    }),
     z.object({ kind: z.literal('sign-up-attempt'), userId: z.uuid(), to: z.email() }),
   ]),
 });

@@ -1,6 +1,6 @@
 # 0006: Signing up again before confirming starts over
 
-**Status:** accepted, January 1, 2027
+**Status:** replaced by [0010](0010-codes-and-honest-answers.md), January 1, 2027
 
 ## Context
 

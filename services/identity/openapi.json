@@ -50,6 +50,16 @@
               }
             }
           },
+          "429": {
+            "description": "`TOO_MANY_CODES`: Too many codes for this email. Try again in an hour.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Something went wrong.",
             "content": {
@@ -97,28 +107,37 @@
         "tags": [
           "Accounts"
         ],
-        "summary": "Confirm an email with the token from its link",
+        "summary": "Confirm an email with the code sent to it, and sign in",
         "responses": {
           "200": {
-            "description": "The email is confirmed.",
+            "description": "The email is confirmed and its owner signed in.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "message": {
+                    "accessToken": {
+                      "type": "string"
+                    },
+                    "expiresInSeconds": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "refreshToken": {
                       "type": "string"
                     }
                   },
                   "required": [
-                    "message"
+                    "accessToken",
+                    "expiresInSeconds"
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "`INVALID_REQUEST`: The request is not valid.\n\n`LINK_NOT_VALID`: This link has expired or was already used.",
+            "description": "`INVALID_REQUEST`: The request is not valid.\n\n`CODE_NOT_VALID`: That code isn’t right, or has expired.\n\n`NEW_CODE_SENT`: Too many wrong attempts. We’ve emailed you a new code.\n\n`SIGN_UP_REPLACED`: Someone else signed up with this email since.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -129,6 +148,16 @@
           },
           "413": {
             "description": "`PAYLOAD_TOO_LARGE`: The request is too large.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`TOO_MANY_CODES`: Too many codes for this email. Try again in an hour.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -155,14 +184,37 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "token": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                    "example": "layla@example.com"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$",
+                    "example": "042815"
+                  },
+                  "password": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 128
+                  },
+                  "refreshTokenIn": {
+                    "type": "string",
+                    "enum": [
+                      "cookie",
+                      "body"
+                    ],
+                    "description": "Browsers use a cookie that scripts can’t read. Phones keep it in secure storage."
                   }
                 },
                 "required": [
-                  "token"
+                  "email",
+                  "code",
+                  "password",
+                  "refreshTokenIn"
                 ],
                 "additionalProperties": false
               }

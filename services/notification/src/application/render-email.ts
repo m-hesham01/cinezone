@@ -9,19 +9,18 @@ export interface EmailContent {
 interface Wording {
   subject: string;
   paragraphs: string[];
-  button?: { label: string; link: string };
 }
 
 function wordingFor(notification: Notification): Wording {
   switch (notification.kind) {
     case 'confirm-email':
       return {
-        subject: 'Confirm your email for CineZone',
+        subject: 'Your CineZone code',
         paragraphs: [
-          'Welcome to CineZone! Confirm your email to finish signing up.',
-          'The link works once, for 24 hours. If you did not sign up, ignore this email.',
+          'Welcome to CineZone! Enter this code in the app to finish signing up:',
+          notification.code,
+          'It works once, for 10 minutes. Don’t share it with anyone. If you did not sign up, ignore this email.',
         ],
-        button: { label: 'Confirm my email', link: notification.link },
       };
     case 'sign-up-attempt':
       return {
@@ -48,12 +47,8 @@ function escapeHtml(text: string): string {
 }
 
 export function renderEmail(notification: Notification): EmailContent {
-  const { subject, paragraphs, button } = wordingFor(notification);
-  const textParts = button ? [...paragraphs, `${button.label}: ${button.link}`] : paragraphs;
+  const { subject, paragraphs } = wordingFor(notification);
   const htmlParts = paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`);
-  if (button) {
-    htmlParts.push(`<p><a href="${escapeHtml(button.link)}">${escapeHtml(button.label)}</a></p>`);
-  }
-  const content = { subject, text: textParts.join('\n\n'), html: htmlParts.join('\n') };
+  const content = { subject, text: paragraphs.join('\n\n'), html: htmlParts.join('\n') };
   return content;
 }

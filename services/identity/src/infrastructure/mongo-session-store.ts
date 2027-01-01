@@ -2,8 +2,8 @@ import type { OutgoingEvent } from '@cinezone/contracts';
 import { Outbox, type OutboxDocument } from '@cinezone/messaging';
 import { Schema, type Connection, type Model } from 'mongoose';
 import type { TokenSwapper } from '../application/refresh-session';
-import type { SessionStore } from '../application/sign-in';
 import type { SessionEnder } from '../application/sign-out';
+import type { SessionStore } from '../application/start-session';
 import type { RefreshToken } from '../domain/refresh-token';
 
 type RefreshTokenDocument = Omit<RefreshToken, 'tokenHash'> & { _id: string };

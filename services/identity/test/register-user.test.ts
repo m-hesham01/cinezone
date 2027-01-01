@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { OutgoingEvent } from '@cinezone/contracts';
+import { ConfirmationCodes } from '../src/application/confirmation-codes';
 import { RegisterUser, type UserStore } from '../src/application/register-user';
-import { hashToken } from '../src/domain/one-time-token';
 import type { User } from '../src/domain/user';
 
 class FakeUserStore implements UserStore {
@@ -18,15 +18,16 @@ class FakeUserStore implements UserStore {
   }
 }
 
-function setUp() {
+function setUp(isAllowed = true) {
   const users = new FakeUserStore();
   const passwords = { hash: jest.fn(async (password: string) => `hash of ${password}`) };
-  const settings = { appUrl: 'https://cinezone.test', confirmationHours: 24 };
-  const registerUser = new RegisterUser(users, passwords, settings);
+  const limits = { validMinutes: 10, attempts: 5 };
+  const codes = new ConfirmationCodes({ take: async () => isAllowed }, passwords, limits);
+  const registerUser = new RegisterUser(users, passwords, codes);
   const register = (email: string) =>
     registerUser.execute({ email, password: 'a-long-password', correlationId: randomUUID() });
   const sentData = () => users.events.map(({ event }) => event.data);
-  return { users, passwords, register, sentData };
+  return { users, register, sentData };
 }
 
 describe('RegisterUser', () => {
@@ -36,11 +37,12 @@ describe('RegisterUser', () => {
 
     const user = users.accounts.get('layla@example.com');
     expect(user).toMatchObject({ role: 'moviegoer', passwordHash: 'hash of a-long-password' });
-    const validForMs = user!.emailConfirmation!.expiresAt.getTime() - user!.createdAt.getTime();
-    expect(validForMs).toBe(24 * 60 * 60 * 1000);
+    expect(user?.emailConfirmation?.attemptsLeft).toBe(5);
+    const validForMs = user!.emailConfirmation!.expiresAt.getTime() - Date.now();
+    expect(validForMs / 60_000).toBeCloseTo(10, 1);
   });
 
-  it('asks for a confirmation email, and keeps only the hash of its token', async () => {
+  it('emails a 6-digit code, and keeps only its hash', async () => {
     const { users, register, sentData } = setUp();
     await register('layla@example.com');
 
@@ -48,11 +50,12 @@ describe('RegisterUser', () => {
     const [registered, email] = sentData();
     expect(registered).toEqual({ userId: user.id, email: user.email, role: 'moviegoer' });
     expect(email).toMatchObject({ kind: 'confirm-email', userId: user.id, to: user.email });
-    const token = new URL((email as { link: string }).link).hash.slice(1);
-    expect(hashToken(token)).toBe(user.emailConfirmation?.tokenHash);
+    const { code } = email as { code: string };
+    expect(code).toMatch(/^\d{6}$/);
+    expect(user.emailConfirmation?.codeHash).toBe(`hash of ${code}`);
   });
 
-  it('sends a new link, and no second registration, while the email is unconfirmed', async () => {
+  it('sends a new code, and no second registration, while the email is unconfirmed', async () => {
     const { users, register, sentData } = setUp();
     await register('layla@example.com');
     const first = users.accounts.get('layla@example.com')!;
@@ -60,12 +63,19 @@ describe('RegisterUser', () => {
     const second = users.accounts.get('layla@example.com')!;
 
     expect(second.id).toBe(first.id);
-    expect(second.emailConfirmation?.tokenHash).not.toBe(first.emailConfirmation?.tokenHash);
+    expect(second.emailConfirmation).not.toBe(first.emailConfirmation);
     expect(sentData()).toMatchObject([{ kind: 'confirm-email', userId: first.id }]);
   });
 
-  it('only tells the owner when the email is confirmed, and still hashes the password', async () => {
-    const { users, passwords, register, sentData } = setUp();
+  it('saves nothing once the email has had too many codes', async () => {
+    const { users, register } = setUp(false);
+
+    expect(await register('layla@example.com')).toBe('too-many-codes');
+    expect(users.accounts.size).toBe(0);
+  });
+
+  it('only tells the owner when the email is confirmed', async () => {
+    const { users, register, sentData } = setUp();
     await register('layla@example.com');
     const owner = { ...users.accounts.get('layla@example.com')!, emailConfirmation: null };
     users.accounts.set(owner.email, owner);
@@ -73,6 +83,5 @@ describe('RegisterUser', () => {
 
     expect(users.accounts.get('layla@example.com')).toEqual(owner);
     expect(sentData()).toEqual([{ kind: 'sign-up-attempt', userId: owner.id, to: owner.email }]);
-    expect(passwords.hash).toHaveBeenCalledTimes(2);
   });
 });

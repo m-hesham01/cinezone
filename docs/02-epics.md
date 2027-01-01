@@ -15,26 +15,42 @@ Scenario: New moviegoer registers
   Given no account exists for "layla@example.com"
   When she registers with a valid password
   Then she sees "Check your email to finish signing up"
-  And a confirmation link reaches her inbox
+  And a 6-digit code reaches her inbox
   And her password is stored only as an argon2id hash
 
-Scenario: Registering an email that already exists reveals nothing
-  Given an account exists for "layla@example.com"
+Scenario: Registering an email that already has an account
+  Given Layla has an account with a confirmed email
   When someone registers with that email
-  Then they see the same "Check your email to finish signing up" message, in about the same time
+  Then they are taken to sign in, with the email filled in and editable
   And no second account is created
-  And the real owner gets an email saying someone tried to sign up with their address
 
-Scenario: The confirmation link works once
-  Given Layla has an unused confirmation link that hasn't expired
-  When she opens it
-  Then her email is confirmed and she can sign in
-  And opening the same link again shows the same generic message as an expired or made-up link
+Scenario: The emailed code confirms her email once
+  Given Layla has signed up and been emailed a 6-digit code
+  When she enters it within 10 minutes
+  Then her email is confirmed and she is signed in
+  And the code doesn't work again
+
+Scenario: Too many wrong codes
+  Given Layla has signed up and been emailed a 6-digit code
+  When a wrong code is entered 5 times
+  Then the code stops working and a new one is emailed
+  And an email gets at most 5 codes an hour
+
+Scenario: Waiting before asking for another code
+  Given Layla was emailed a code less than a minute ago
+  When she looks at the "Resend code" button
+  Then it can't be used yet, and counts down to when it can
+
+Scenario: A stranger can't slip their password into her account
+  Given Layla has signed up and been emailed a 6-digit code
+  And someone else signed up with her email since
+  When she enters the newest code
+  Then her email isn't confirmed, and she is told to get a new code
 ```
 
 This story also brings the first slice of the Notification service: the Dispatcher, EmailChannel and SmtpEmailSender, sending to Mailpit. US-19 builds on it.
 
-**US-02 Sign in and stay signed in.** As a user, I want to stay signed in on my phone so that I don’t log in before every booking.
+**US-02 Sign in and stay signed in.** As a user, I want to stay signed in on my phone so that I don’t log in before every booking. Signing in is the first screen, with “Not a user? Register instead”.
 
 ```gherkin
 Scenario: Access token refresh
@@ -49,27 +65,36 @@ Scenario: A stolen refresh token is reused
   Then every session from that sign-in is revoked
   And the event is written to the audit log
 
-Scenario: Wrong password and unknown email look the same
+Scenario: Signing in with an email that has no account
+  Given no account exists for "layla@example.com"
+  When she signs in with that email
+  Then she is taken to register, with the email filled in
+  And she sees that it looks like she doesn't have an account yet
+
+Scenario: Signing in with a wrong password
   When someone signs in with a wrong password for a real account
-  And someone signs in with an email that has no account
-  Then both get "Email or password is incorrect" with the same status and about the same response time
+  Then they are told the password isn't right
+
+Scenario: Signing in before confirming the email
+  Given Layla has signed up but not entered her code
+  When she signs in with the right password
+  Then she is emailed a new code and asked for it
+
+Scenario: Staying signed in
+  Given Layla signed in months ago and didn't sign out
+  When she opens the app
+  Then she is still signed in
+
+Scenario: Signing in on a shared computer
+  Given Layla unticked "Keep me signed in" when she signed in
+  When she closes the browser, or stays away for a day
+  Then she has to sign in again
 
 Scenario: Signing out ends the session
   Given Layla is signed in on her phone
   When she signs out
   Then that session's refresh token no longer works
   And her sessions on other devices stay signed in
-
-Scenario: Confirming an email takes the password too
-  Given Layla has an unused confirmation link
-  When she opens it and enters the password she signed up with
-  Then her email is confirmed and she is signed in
-
-Scenario: A stranger can't slip their password into her account
-  Given someone signed up again with Layla's email before she confirmed it
-  When she opens the newest link and enters her own password
-  Then the email isn't confirmed
-  And she is told to sign up again
 ```
 
 **US-31 Set up my profile.** As a moviegoer, I want to add my details after my first sign-in, and edit them later, so that CineZone knows who I am.
@@ -481,7 +506,7 @@ Scenario: A failing channel doesn't block the others
   And the email is retried and recorded as pending
 ```
 
-**US-25 Messages screen.** As a moviegoer, I want one screen with every message CineZone sent me, including email copies, so that I can find a confirmation without leaving the app. It doubles as the demo inbox. Emails that carry a confirmation or reset link are the one exception: they are never copied here.
+**US-25 Messages screen.** As a moviegoer, I want one screen with every message CineZone sent me, including email copies, so that I can find a confirmation without leaving the app. It doubles as the demo inbox. Emails that carry a confirmation code or reset link are the one exception: they are never copied here.
 
 ### E7 Entry
 

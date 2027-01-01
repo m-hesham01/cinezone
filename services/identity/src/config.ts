@@ -13,9 +13,10 @@ const configSchema = z.object({
   MONGO_URL: z.string().default('mongodb://127.0.0.1:27017/identity?directConnection=true'),
   /** Less than the gateway waits, so it hears that something is wrong and not nothing. */
   HEALTH_TIMEOUT_MS: z.coerce.number().int().positive().default(1000),
-  /** Where the app lives, for the links in emails. */
-  APP_URL: z.url().default('http://localhost:8081'),
-  CONFIRMATION_LINK_HOURS: z.coerce.number().positive().default(24),
+  CONFIRMATION_CODE_MINUTES: z.coerce.number().positive().default(10),
+  /** Wrong attempts before a code stops working and a new one is sent. */
+  CONFIRMATION_CODE_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  CONFIRMATION_CODES_PER_HOUR: z.coerce.number().int().positive().default(5),
   /** Signs access tokens. Servers must set it; without it a temporary key is made. */
   ACCESS_TOKEN_KEY: z.string().optional(),
   ACCESS_TOKEN_SECONDS: z.coerce.number().int().positive().default(900),

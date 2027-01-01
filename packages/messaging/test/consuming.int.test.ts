@@ -137,14 +137,14 @@ it('sets aside what can never work, and carries on with the next event', async (
   expect(await countEntries('always fails')).toBe(0);
 });
 
-it('removes one-time links from what it sets aside', async () => {
+it('removes one-time codes from what it sets aside', async () => {
   const { topic } = AccountEmailRequested;
-  const link = 'https://cinezone.test/confirm-email#secret';
-  const data = { kind: 'confirm-email', userId: randomUUID(), to: 'a@example.com', link } as const;
+  const code = '042815';
+  const data = { kind: 'confirm-email', userId: randomUUID(), to: 'a@example.com', code } as const;
   const correlationId = randomUUID();
   const event = createEvent(AccountEmailRequested, { producer: 'identity', correlationId, data });
   await publisher.publish([{ topic, key: data.userId, event }]);
-  await rawProducer.send({ topic, messages: [{ key: 'x', value: `not JSON ${link}` }] });
+  await rawProducer.send({ topic, messages: [{ key: 'x', value: `not JSON ${code}` }] });
 
   const deadLetters = await readDeadLetters(2, `${topic}.dead`);
   const values = deadLetters.map(({ value }) => value).sort();
