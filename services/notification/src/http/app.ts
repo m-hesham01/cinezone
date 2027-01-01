@@ -1,12 +1,10 @@
-import { createHttpApp, type ErrorLogger } from '@cinezone/http';
+import { addHealthRoute, createHttpApp, type ErrorLogger, type HealthCheck } from '@cinezone/http';
 import { Router, type Express } from 'express';
 
-export function createApp(logger: ErrorLogger): Express {
+export function createApp(logger: ErrorLogger, health: HealthCheck): Express {
   const routes = Router();
 
-  routes.get('/health', (_req, res) => {
-    res.json({ status: 'ok' });
-  });
+  addHealthRoute(routes, health);
 
   const app = createHttpApp({ logger, requestIds: 'forwarded', routes });
   return app;

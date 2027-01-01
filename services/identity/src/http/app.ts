@@ -1,17 +1,16 @@
-import { createHttpApp, type ErrorLogger } from '@cinezone/http';
+import { addHealthRoute, createHttpApp, type ErrorLogger, type HealthCheck } from '@cinezone/http';
 import { Router, type Express } from 'express';
 import { createAuthRoutes, type AuthUseCases } from './auth-routes';
 
 interface IdentityDependencies extends AuthUseCases {
   logger: ErrorLogger;
+  health: HealthCheck;
 }
 
-export function createApp({ logger, ...useCases }: IdentityDependencies): Express {
+export function createApp({ logger, health, ...useCases }: IdentityDependencies): Express {
   const routes = Router();
 
-  routes.get('/health', (_req, res) => {
-    res.json({ status: 'ok' });
-  });
+  addHealthRoute(routes, health);
   routes.use(createAuthRoutes(useCases));
 
   const app = createHttpApp({ logger, requestIds: 'forwarded', routes });
