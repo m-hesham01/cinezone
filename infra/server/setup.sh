@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # Prepares a fresh Ubuntu 24.04 server. Safe to run again. From the repo root:
 #
-#   ssh ubuntu@SERVER sudo bash -s -- SITE_HOST WEB_ORIGINS "'DEPLOY_PUBLIC_KEY'" < infra/server/setup.sh
+#   ssh ubuntu@SERVER sudo bash -s -- SITE_HOST "'DEPLOY_PUBLIC_KEY'" < infra/server/setup.sh
 #
 # Ports 80 and 443 also have to be opened in Oracle's security list. Docker opens them on the server.
 set -euo pipefail
 
 site_host="$1"
-web_origins="$2"
-deploy_public_key="$3"
+deploy_public_key="$2"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
@@ -29,10 +28,7 @@ install -d -o deploy -g deploy /srv/cinezone
 if [[ ! -d /srv/cinezone/staging/.git ]]; then
   sudo -u deploy git clone --quiet https://github.com/m-hesham01/cinezone.git /srv/cinezone/staging
 fi
-cat > /srv/cinezone/staging.env <<ENV
-SITE_HOST=$site_host
-WEB_ORIGINS=$web_origins
-ENV
+echo "SITE_HOST=$site_host" > /srv/cinezone/staging.env
 
 sudo -u deploy git -C /srv/cinezone/staging fetch --quiet origin main
 sudo -u deploy git -C /srv/cinezone/staging show origin/main:infra/server/deploy.sh > /usr/local/bin/cinezone-deploy

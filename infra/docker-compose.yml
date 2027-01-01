@@ -1,8 +1,25 @@
-# The whole stack for local work and CI. Only the gateway and the databases' local ports are
+# The whole stack for local work and CI. Only the web app, the gateway and the databases' local ports are
 # reachable, and only from this machine.
 name: cinezone
 
 services:
+  # The web app and the API behind one address, as on a server: http://localhost:8080
+  web:
+    build:
+      context: ..
+      dockerfile: infra/web.Dockerfile
+    environment:
+      SITE_HOST: ':80'
+    ports: ['127.0.0.1:8080:80']
+    depends_on:
+      gateway: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:2019/config/']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 128m
+
   gateway:
     build:
       context: ..

@@ -27,7 +27,7 @@ v1.0.0 runs at no cost: Docker Compose on Oracle Cloud’s Always Free Arm VM fo
 | --- | --- | --- |
 | Gateway, 5 services, Kafka (KRaft), Redis, Caddy for HTTPS | Oracle Cloud Always Free Arm VM, about 2 CPUs and 12 GB RAM ([Oracle docs](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm)) | Sign-up usually asks for a card as an identity check. Oracle can reclaim a VM that sits idle for about a week. |
 | Databases | MongoDB Atlas free cluster, one database per service | Atlas runs a replica set, which the outbox transactions need. |
-| Web build of the app | Vercel or Cloudflare Pages, deployed from the GitHub repo | Preview URL per PR. |
+| Web build of the app | The same VM: Caddy serves it on the API’s own address | One address means no CORS and no extra account. Cloudflare Pages is the alternative if the portfolio link needs to outlive a server. |
 | Docker images | GitHub Container Registry | Free for a public repo. |
 | HTTPS hostname for the API | An sslip.io name made from the server’s IP address, with Caddy getting the certificate | Needs no account. The name changes if the server does. |
 | Mobile builds | Expo EAS free plan | A limited number of builds a month, enough for release builds. |

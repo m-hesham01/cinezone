@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { Then, When } from '@cucumber/cucumber';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4000';
+const WEB_URL = process.env.WEB_URL ?? 'http://localhost:8080';
 
 interface SecurityWorld {
   response: Response;
@@ -33,4 +34,19 @@ Then('the answer is a generic 404 with the request ID', async function (this: Se
     code: 'NOT_FOUND',
     instance: `urn:uuid:${this.response.headers.get('x-request-id')}`,
   });
+});
+
+When('anyone opens the web app', async function (this: SecurityWorld) {
+  this.response = await fetch(WEB_URL);
+});
+
+Then('its content security policy allows no inline code', function (this: SecurityWorld) {
+  const policy = this.response.headers.get('content-security-policy') ?? '';
+  assert.match(policy, /default-src 'none'; script-src 'self'; style-src 'self' /);
+  assert.doesNotMatch(policy, /unsafe/);
+});
+
+Then('the web app answers {int} for {string}', async (status: number, path: string) => {
+  const response = await fetch(`${WEB_URL}${path}`);
+  assert.equal(response.status, status);
 });

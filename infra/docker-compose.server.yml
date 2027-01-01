@@ -1,25 +1,21 @@
 # What changes when the stack runs on a server, used together with docker-compose.yml: published
 # images, HTTPS through Caddy, and no other port open.
 services:
-  caddy:
-    image: caddy:2.11-alpine
+  web:
+    image: ghcr.io/m-hesham01/cinezone-web:${IMAGE_TAG:?}
+    build: !reset null
     restart: unless-stopped
     environment:
       SITE_HOST: ${SITE_HOST:?}
-    ports: ['80:80', '443:443']
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-    depends_on:
-      gateway: { condition: service_healthy }
-    mem_limit: 128m
+    ports: !override ['80:80', '443:443']
+    volumes: ['caddy-data:/data']
 
   gateway:
     image: ghcr.io/m-hesham01/cinezone-gateway:${IMAGE_TAG:?}
     build: !reset null
     restart: unless-stopped
     environment:
-      WEB_ORIGINS: ${WEB_ORIGINS:?}
+      WEB_ORIGINS: https://${SITE_HOST:?}
     ports: !reset []
 
   identity:

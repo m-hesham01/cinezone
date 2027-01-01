@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const WEB_URL = process.env.WEB_URL ?? 'http://localhost:8081';
+const DEV_URL = 'http://localhost:8081';
+const WEB_URL = process.env.WEB_URL;
 const isCI = Boolean(process.env.CI);
 
 export default defineConfig({
@@ -9,15 +10,17 @@ export default defineConfig({
   reporter: isCI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     ...devices['Pixel 7'],
-    baseURL: WEB_URL,
+    baseURL: WEB_URL ?? DEV_URL,
     trace: 'retain-on-failure',
     // Locally, use the Edge that comes with Windows instead of downloading a browser.
     channel: isCI ? undefined : 'msedge',
   },
-  // CI serves the exported web build; locally a running `pnpm app` is reused.
-  webServer: {
-    command: 'pnpm --filter @cinezone/mobile exec expo serve --port 8081',
-    url: WEB_URL,
-    reuseExistingServer: !isCI,
-  },
+  // WEB_URL tests a running web build. Without it, the tests use `pnpm app`, and start it if needed.
+  webServer: WEB_URL
+    ? undefined
+    : {
+        command: 'pnpm --filter @cinezone/mobile run web',
+        url: DEV_URL,
+        reuseExistingServer: true,
+      },
 });

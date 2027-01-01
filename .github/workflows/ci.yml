@@ -66,12 +66,12 @@ jobs:
         run: docker compose -f infra/docker-compose.yml up --build --detach --wait --wait-timeout 180
       - name: Acceptance tests
         run: pnpm test:acceptance
-      - name: Build the web app and install a browser
-        run: |
-          pnpm --filter @cinezone/mobile run build
-          pnpm --filter @cinezone/e2e exec playwright install --with-deps --only-shell chromium
+      - name: Install a browser
+        run: pnpm --filter @cinezone/e2e exec playwright install --with-deps --only-shell chromium
       - name: Browser tests
         run: pnpm test:e2e
+        env:
+          WEB_URL: http://localhost:8080
       - name: Keep the browser report on failure
         if: failure()
         uses: actions/upload-artifact@v7

@@ -1,0 +1,24 @@
+name: Nightly scan
+
+# Looks at staging from outside with OWASP ZAP, without attacking it. Fails on anything new.
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    steps:
+      - uses: actions/checkout@v7
+      - run: >-
+          docker run --rm --volume "$PWD/infra:/zap/wrk:ro"
+          ghcr.io/zaproxy/zaproxy@sha256:fe2488fefce791fb4cb8588a19b0a3b055f50c66fb6fb729e0f91e3a2c9d88d8
+          zap-baseline.py -t "https://$SITE_HOST" -c zap-baseline.conf
+        env:
+          SITE_HOST: ${{ vars.SITE_HOST }}

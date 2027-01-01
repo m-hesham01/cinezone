@@ -3,6 +3,8 @@
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !tsconfig.base.json
+!apps
+!infra/Caddyfile
 !packages
 !patches
 !services
@@ -10,5 +12,6 @@
 **/dist
 **/coverage
 **/.turbo
+**/.expo
 **/test
 **/.env*
