@@ -1,3 +1,15 @@
+import { z } from 'zod';
+
+/** What every error looks like to a caller: RFC 9457 problem details with a stable code. */
+export const problemSchema = z.object({
+  type: z.literal('about:blank'),
+  title: z.string(),
+  status: z.int(),
+  code: z.string(),
+  /** The request ID, to quote when asking for help. */
+  instance: z.string(),
+});
+
 /** An error the caller may hear about. Its title is public, so keep it generic. */
 export class HttpProblem extends Error {
   constructor(

@@ -1,34 +1,41 @@
-import { createHttpApp, type ErrorLogger } from '@cinezone/http';
+import { addRoute, createHttpApp, type ErrorLogger } from '@cinezone/http';
 import { Router, type Express } from 'express';
 import type { CheckHealth } from '../application/check-health';
 import type { ServiceClient } from '../application/service-client';
 import { allowOrigins } from './cors';
+import { createDocsRoutes, DOCS_PATH } from './docs';
 import { forwardTo } from './forward';
+import { API_PATH, FORWARDED_ROUTES, health, type ForwardedService } from './public-routes';
 
 interface GatewayDependencies {
   checkHealth: CheckHealth;
-  identity: ServiceClient;
+  services: Record<ForwardedService, ServiceClient>;
   logger: ErrorLogger;
   webOrigins: readonly string[];
 }
 
 export function createApp({
   checkHealth,
-  identity,
+  services,
   logger,
   webOrigins,
 }: GatewayDependencies): Express {
-  const routes = Router();
+  const api = Router();
 
   // Says only whether everything is up, never which service is down.
-  routes.get('/api/v1/health', async (_req, res) => {
+  addRoute(api, health, async (_body, res) => {
     const status = await checkHealth.execute();
     const httpStatus = status === 'ok' ? 200 : 503;
     res.status(httpStatus).json({ status });
   });
 
-  routes.post('/api/v1/auth/register', forwardTo(identity, '/auth/register'));
-  routes.post('/api/v1/auth/confirm-email', forwardTo(identity, '/auth/confirm-email'));
+  for (const { service, method, path } of FORWARDED_ROUTES) {
+    api[method](path, forwardTo(services[service], path));
+  }
+
+  const routes = Router();
+  routes.use(API_PATH, api);
+  routes.use(DOCS_PATH, createDocsRoutes());
 
   const before = [allowOrigins(webOrigins)];
   const app = createHttpApp({ logger, requestIds: 'generated', routes, before });

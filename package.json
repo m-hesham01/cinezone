@@ -17,6 +17,7 @@
     "test:acceptance": "pnpm --filter @cinezone/acceptance run acceptance",
     "test:e2e": "pnpm --filter @cinezone/e2e run e2e",
     "test:integration": "turbo run test:integration",
+    "openapi": "turbo run openapi",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

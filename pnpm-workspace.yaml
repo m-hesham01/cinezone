@@ -8,6 +8,8 @@ packages:
 allowBuilds:
   '@confluentinc/kafka-javascript': true
   '@parcel/watcher': false
+  # Counts installs for the Swagger UI maintainers. Nothing needs it.
+  '@scarf/scarf': false
   cpu-features: false
   protobufjs: false
   ssh2: false
