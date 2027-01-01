@@ -6,12 +6,12 @@
     "version": "0.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#24101c",
+    "backgroundColor": "#150810",
     "icon": "./assets/icon.png",
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-android.png",
-        "backgroundColor": "#24101c"
+        "backgroundColor": "#150810"
       }
     },
     "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
