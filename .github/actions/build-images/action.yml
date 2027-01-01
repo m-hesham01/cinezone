@@ -1,0 +1,27 @@
+name: Build images
+description: Builds every image in docker-compose.yml, reusing the parts that haven't changed since main.
+
+runs:
+  using: composite
+  steps:
+    - id: date
+      shell: bash
+      run: echo "today=$(date +%F)" >> "$GITHUB_OUTPUT"
+    - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+    - uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+      env:
+        UPDATES_FROM: ${{ steps.date.outputs.today }}
+      with:
+        # Paths in the Compose file are relative to its own folder.
+        source: ./infra
+        files: docker-compose.yml
+        allow: fs.read=..
+        load: true
+        # Only CI on main saves layers. Pull requests can read them.
+        set: |
+          gateway.cache-from=type=gha,scope=ci-gateway
+          identity.cache-from=type=gha,scope=ci-identity
+          web.cache-from=type=gha,scope=ci-web
+          ${{ (github.workflow == 'CI' && github.ref == 'refs/heads/main') && 'gateway.cache-to=type=gha,mode=max,scope=ci-gateway' || '' }}
+          ${{ (github.workflow == 'CI' && github.ref == 'refs/heads/main') && 'identity.cache-to=type=gha,mode=max,scope=ci-identity' || '' }}
+          ${{ (github.workflow == 'CI' && github.ref == 'refs/heads/main') && 'web.cache-to=type=gha,mode=max,scope=ci-web' || '' }}

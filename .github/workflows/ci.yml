@@ -62,8 +62,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Build and start the whole stack
-        run: docker compose -f infra/docker-compose.yml up --build --detach --wait --wait-timeout 180
+      - uses: ./.github/actions/build-images
+      - name: Start the whole stack
+        run: docker compose -f infra/docker-compose.yml up --detach --wait --wait-timeout 180
       - name: Acceptance tests
         run: pnpm test:acceptance
       - name: Install a browser

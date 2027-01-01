@@ -5,9 +5,11 @@ name: cinezone
 services:
   # The web app and the API behind one address, as on a server: http://localhost:8080
   web:
+    image: cinezone-web
     build:
       context: ..
       dockerfile: infra/web.Dockerfile
+      args: { UPDATES_FROM: '${UPDATES_FROM:-}' }
     environment:
       SITE_HOST: ':80'
     ports: ['127.0.0.1:8080:80']
@@ -21,10 +23,11 @@ services:
     mem_limit: 128m
 
   gateway:
+    image: cinezone-gateway
     build:
       context: ..
       dockerfile: infra/Dockerfile
-      args: { SERVICE: gateway }
+      args: { SERVICE: gateway, UPDATES_FROM: '${UPDATES_FROM:-}' }
     init: true
     environment:
       PORT: 4000
@@ -40,10 +43,11 @@ services:
     mem_limit: 256m
 
   identity:
+    image: cinezone-identity
     build:
       context: ..
       dockerfile: infra/Dockerfile
-      args: { SERVICE: identity }
+      args: { SERVICE: identity, UPDATES_FROM: '${UPDATES_FROM:-}' }
     init: true
     environment:
       PORT: 4001
