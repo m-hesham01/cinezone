@@ -17,10 +17,14 @@ export interface PasswordHasher {
 
 export interface UserStore {
   /**
-   * Saves the user unless the email is taken, together with the events for whichever account now has
-   * it. Both outcomes must take the same steps, so their timing doesn't tell them apart.
+   * Saves the account if its email is new, or replaces the password and link of one that was never
+   * confirmed. A confirmed account stays as it is. The events for the outcome are saved with it. All
+   * three take the same steps, so their timing doesn't tell them apart.
    */
-  addUnlessTaken(user: User, eventsFor: (account: User) => readonly OutgoingEvent[]): Promise<void>;
+  saveRegistration(
+    user: User,
+    eventsFor: (account: User) => readonly OutgoingEvent[],
+  ): Promise<void>;
 }
 
 interface Registration {
@@ -61,11 +65,13 @@ export class RegisterUser {
 
     // After the #, the token stays in the browser and out of every server's logs.
     const link = `${appUrl}/confirm-email#${token}`;
-    await this.users.addUnlessTaken(user, (account) => {
+    await this.users.saveRegistration(user, (account) => {
+      const isConfirmed = account.emailConfirmation === null;
+      if (isConfirmed) return [signUpAttempt(account, correlationId)];
+
+      const email = confirmEmail(account, link, correlationId);
       const isNew = account.id === user.id;
-      const events = isNew
-        ? [registered(user, correlationId), confirmEmail(user, link, correlationId)]
-        : [signUpAttempt(account, correlationId)];
+      const events = isNew ? [registered(account, correlationId), email] : [email];
       return events;
     });
   }

@@ -1,6 +1,7 @@
 import type { OutgoingEvent } from '@cinezone/contracts';
 import { Outbox, type OutboxDocument } from '@cinezone/messaging';
 import { Schema, type Connection, type Model } from 'mongoose';
+import type { ConfirmationStore } from '../application/confirm-email';
 import type { UserStore } from '../application/register-user';
 import type { User } from '../domain/user';
 
@@ -18,7 +19,17 @@ const userSchema = new Schema<UserDocument>({
   createdAt: { type: Date, required: true },
 });
 
-export class MongoUserStore implements UserStore {
+userSchema.index({ 'emailConfirmation.tokenHash': 1 }, { sparse: true });
+
+/** Whether a sign-up may set the password: nobody has the email yet, or nobody confirmed it. */
+const IS_UNCLAIMED = {
+  $or: [
+    { $eq: [{ $type: '$_id' }, 'missing'] },
+    { $eq: [{ $type: '$emailConfirmation' }, 'object'] },
+  ],
+};
+
+export class MongoUserStore implements UserStore, ConfirmationStore {
   private readonly users: Model<UserDocument>;
   private readonly outbox: Outbox;
 
@@ -32,21 +43,45 @@ export class MongoUserStore implements UserStore {
     await this.users.init();
   }
 
-  async addUnlessTaken(
+  async saveRegistration(
     user: User,
     eventsFor: (account: User) => readonly OutgoingEvent[],
   ): Promise<void> {
-    const { id, ...fields } = user;
-    await this.connection.transaction(async (session) => {
-      const { _id, ...saved } = await this.users
-        .findOneAndUpdate(
-          { email: user.email },
-          { $setOnInsert: { _id: id, ...fields } },
-          { upsert: true, returnDocument: 'after', session },
-        )
-        .lean()
-        .orFail();
-      await this.outbox.add(eventsFor({ id: _id, ...saved }), session);
+    // $literal, because a password hash starts with a $, which would read as a field name.
+    const ifNew = (field: string, value: unknown) => ({ $ifNull: [field, { $literal: value }] });
+    const ifUnclaimed = (field: string, value: unknown) => ({
+      $cond: [IS_UNCLAIMED, { $literal: value }, field],
     });
+    const fields = {
+      _id: ifNew('$_id', user.id),
+      role: ifNew('$role', user.role),
+      createdAt: ifNew('$createdAt', user.createdAt),
+      passwordHash: ifUnclaimed('$passwordHash', user.passwordHash),
+      emailConfirmation: ifUnclaimed('$emailConfirmation', user.emailConfirmation),
+    };
+
+    await this.connection.transaction(async (session) => {
+      const saved = await this.users.collection.findOneAndUpdate(
+        { email: user.email },
+        [{ $set: fields }],
+        { upsert: true, returnDocument: 'after', session },
+      );
+      if (!saved) throw new Error('The registration was not saved');
+
+      const { _id, ...account } = saved as unknown as UserDocument;
+      await this.outbox.add(eventsFor({ id: _id, ...account }), session);
+    });
+  }
+
+  async confirmEmail(tokenHash: string, now: Date): Promise<boolean> {
+    const { modifiedCount } = await this.users.updateOne(
+      {
+        'emailConfirmation.tokenHash': tokenHash,
+        'emailConfirmation.expiresAt': { $gt: now },
+      },
+      { $set: { emailConfirmation: null } },
+    );
+    const isConfirmed = modifiedCount === 1;
+    return isConfirmed;
   }
 }

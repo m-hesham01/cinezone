@@ -8,8 +8,11 @@ class FakeUserStore implements UserStore {
   readonly accounts = new Map<string, User>();
   events: readonly OutgoingEvent[] = [];
 
-  async addUnlessTaken(user: User, eventsFor: (account: User) => readonly OutgoingEvent[]) {
-    const account = this.accounts.get(user.email) ?? user;
+  async saveRegistration(user: User, eventsFor: (account: User) => readonly OutgoingEvent[]) {
+    const existing = this.accounts.get(user.email);
+    const { passwordHash, emailConfirmation } =
+      existing?.emailConfirmation === null ? existing : user;
+    const account = { ...(existing ?? user), passwordHash, emailConfirmation };
     this.accounts.set(user.email, account);
     this.events = eventsFor(account);
   }
@@ -49,13 +52,26 @@ describe('RegisterUser', () => {
     expect(hashToken(token)).toBe(user.emailConfirmation?.tokenHash);
   });
 
-  it('only tells the owner when the email is taken, and still hashes the password', async () => {
+  it('sends a new link, and no second registration, while the email is unconfirmed', async () => {
+    const { users, register, sentData } = setUp();
+    await register('layla@example.com');
+    const first = users.accounts.get('layla@example.com')!;
+    await register('layla@example.com');
+    const second = users.accounts.get('layla@example.com')!;
+
+    expect(second.id).toBe(first.id);
+    expect(second.emailConfirmation?.tokenHash).not.toBe(first.emailConfirmation?.tokenHash);
+    expect(sentData()).toMatchObject([{ kind: 'confirm-email', userId: first.id }]);
+  });
+
+  it('only tells the owner when the email is confirmed, and still hashes the password', async () => {
     const { users, passwords, register, sentData } = setUp();
     await register('layla@example.com');
-    const owner = users.accounts.get('layla@example.com')!;
+    const owner = { ...users.accounts.get('layla@example.com')!, emailConfirmation: null };
+    users.accounts.set(owner.email, owner);
     await register('LAYLA@example.com');
 
-    expect(users.accounts.get('layla@example.com')).toBe(owner);
+    expect(users.accounts.get('layla@example.com')).toEqual(owner);
     expect(sentData()).toEqual([{ kind: 'sign-up-attempt', userId: owner.id, to: owner.email }]);
     expect(passwords.hash).toHaveBeenCalledTimes(2);
   });

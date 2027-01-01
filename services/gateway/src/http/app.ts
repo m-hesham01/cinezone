@@ -28,6 +28,7 @@ export function createApp({
   });
 
   routes.post('/api/v1/auth/register', forwardTo(identity, '/auth/register'));
+  routes.post('/api/v1/auth/confirm-email', forwardTo(identity, '/auth/confirm-email'));
 
   const before = [allowOrigins(webOrigins)];
   const app = createHttpApp({ logger, requestIds: 'generated', routes, before });

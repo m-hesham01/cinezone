@@ -7,6 +7,7 @@ import {
 } from '@cinezone/messaging';
 import mongoose, { type Connection } from 'mongoose';
 import { pino } from 'pino';
+import { ConfirmEmail } from './application/confirm-email';
 import { RegisterUser } from './application/register-user';
 import { loadConfig, type Config } from './config';
 import { createApp } from './http/app';
@@ -25,7 +26,8 @@ async function start(config: Config): Promise<void> {
     appUrl: config.APP_URL,
     confirmationHours: config.CONFIRMATION_LINK_HOURS,
   });
-  const app = createApp({ logger, registerUser });
+  const confirmEmail = new ConfirmEmail(users);
+  const app = createApp({ logger, registerUser, confirmEmail });
   app.listen(config.PORT, (error) => {
     if (error) throw error;
     logger.info({ port: config.PORT }, 'identity is listening');

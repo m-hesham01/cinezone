@@ -1,11 +1,14 @@
 import request from 'supertest';
+import type { ConfirmEmail } from '../src/application/confirm-email';
 import type { RegisterUser } from '../src/application/register-user';
 import { createApp } from '../src/http/app';
 
 const execute = jest.fn(async () => {});
+const confirm = jest.fn(async (token: string) => token === 'unused');
 const app = createApp({
   logger: { error: jest.fn() },
   registerUser: { execute } as unknown as RegisterUser,
+  confirmEmail: { execute: confirm } as unknown as ConfirmEmail,
 });
 const valid = { email: 'layla@example.com', password: 'a-long-password' };
 
@@ -43,4 +46,27 @@ describe('POST /auth/register', () => {
     expect(response.status).toBe(400);
     expect(execute).not.toHaveBeenCalled();
   });
+});
+
+describe('POST /auth/confirm-email', () => {
+  const open = (body: object) => request(app).post('/auth/confirm-email').send(body);
+
+  it('confirms an unused link, and answers any other with the same problem', async () => {
+    const confirmed = await open({ token: 'unused' });
+    const refused = await open({ token: 'used' });
+
+    expect(confirmed.status).toBe(200);
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({ code: 'LINK_NOT_VALID' });
+  });
+
+  it.each([[{}], [{ token: { $ne: null } }], [{ token: 'x'.repeat(129) }]])(
+    'refuses %j without looking it up',
+    async (body) => {
+      const response = await open(body);
+
+      expect(response.status).toBe(400);
+      expect(confirm).not.toHaveBeenCalled();
+    },
+  );
 });

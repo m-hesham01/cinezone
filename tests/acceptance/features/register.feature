@@ -19,9 +19,27 @@ Feature: US-01 Register
 
   @inbox
   Scenario: The owner hears about a second sign-up
-    Given an account exists for Layla
+    Given Layla has confirmed her account
     When someone registers with that email
     Then she gets an email saying someone tried to sign up with her address
+
+  @inbox
+  Scenario: The confirmation link works once
+    Given Layla has an unused confirmation link
+    When she opens it
+    Then her email is confirmed
+    And opening the same link again shows the same message as a made-up link
+
+  @inbox
+  Scenario: Signing up again sends a new link, and the old one stops working
+    Given Layla has an unused confirmation link
+    When she registers again and opens the new link
+    Then her email is confirmed
+    And opening the first link shows the same message as a made-up link
+
+  Scenario: A made-up link gives nothing away
+    When someone opens a made-up link
+    Then they see "This link has expired or was already used."
 
   Scenario Outline: A registration that isn't valid is refused
     When someone registers with the email "<email>" and the password "<password>"
