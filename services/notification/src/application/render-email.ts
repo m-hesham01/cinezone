@@ -22,14 +22,6 @@ function wordingFor(notification: Notification): Wording {
           'It works once, for 10 minutes. Don’t share it with anyone. If you did not sign up, ignore this email.',
         ],
       };
-    case 'sign-up-attempt':
-      return {
-        subject: 'Someone tried to sign up with your email',
-        paragraphs: [
-          'Someone tried to create a CineZone account with this email, but you already have one.',
-          'Nothing has changed. If it was you, sign in with your existing password instead.',
-        ],
-      };
   }
 }
 

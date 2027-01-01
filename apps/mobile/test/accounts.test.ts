@@ -1,4 +1,10 @@
-import { confirmEmail, findMistakes, signUp } from '../src/accounts';
+import {
+  confirmEmail,
+  findSignInMistakes,
+  findSignUpMistakes,
+  signIn,
+  signUp,
+} from '../src/accounts';
 
 const API = 'http://gateway.test';
 const fetchMock = jest.spyOn(globalThis, 'fetch');
@@ -7,9 +13,11 @@ const answer = (status: number, body: object = {}) =>
 
 afterAll(() => fetchMock.mockRestore());
 
-describe('findMistakes', () => {
+describe('findSignUpMistakes', () => {
   it('finds none in a valid sign-up, even with spaces around the email', () => {
-    expect(findMistakes({ email: ' layla@example.com ', password: 'harder-one' })).toEqual({});
+    expect(findSignUpMistakes({ email: ' layla@example.com ', password: 'harder-one' })).toEqual(
+      {},
+    );
   });
 
   it.each([
@@ -18,12 +26,18 @@ describe('findMistakes', () => {
     ['layla@example.com', 'long-one-'.repeat(15), { password: 'Use at most 128 characters' }],
     ['layla@example.com', 'Qwertyuiop', { password: 'Choose a password that is harder to guess' }],
   ])('explains what is wrong with %s and its password', (email, password, mistakes) => {
-    expect(findMistakes({ email, password })).toEqual(mistakes);
+    expect(findSignUpMistakes({ email, password })).toEqual(mistakes);
   });
 });
 
 describe('signUp', () => {
   const account = { email: ' layla@example.com', password: 'a-long-password' };
+
+  it('tells when the email has an account', async () => {
+    answer(409, { code: 'EMAIL_TAKEN' });
+
+    expect(await signUp(API, account)).toBe('email-taken');
+  });
 
   it('tells when the email has had too many codes', async () => {
     answer(429, { code: 'TOO_MANY_CODES' });
@@ -44,6 +58,30 @@ describe('signUp', () => {
     answer(503);
 
     await expect(signUp(API, account)).rejects.toThrow('503');
+  });
+});
+
+describe('signIn', () => {
+  const layla = { email: ' layla@example.com', password: 'short' };
+
+  it.each([
+    [200, {}, 'signed-in'],
+    [400, { code: 'NO_ACCOUNT' }, 'no-account'],
+    [400, { code: 'WRONG_PASSWORD' }, 'wrong-password'],
+    [400, { code: 'EMAIL_NOT_CONFIRMED' }, 'code-sent'],
+    [429, { code: 'TOO_MANY_CODES' }, 'too-many-codes'],
+  ])('reads a %i answer with %j', async (status, body, result) => {
+    answer(status, body);
+
+    expect(await signIn(API, layla)).toBe(result);
+  });
+
+  it('only needs a real email and any password', () => {
+    expect(findSignInMistakes(layla)).toEqual({});
+    expect(findSignInMistakes({ email: 'layla', password: '' })).toEqual({
+      email: 'Please enter a valid email address',
+      password: 'Please enter your password',
+    });
   });
 });
 

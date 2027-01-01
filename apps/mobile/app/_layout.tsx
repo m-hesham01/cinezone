@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { EntryProvider } from '../src/entry';
 import { useFontsReady } from '../src/ui/fonts';
 import { HeaderLogo } from '../src/ui/logo';
 import { colors } from '../src/ui/theme';
@@ -21,18 +22,20 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerTitle: HeaderLogo,
-          headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.text,
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      >
-        <Stack.Screen name="index" options={{ title: 'CineZone', headerShown: false }} />
-      </Stack>
+      <EntryProvider>
+        <StatusBar style="light" />
+        <Stack
+          screenOptions={{
+            headerTitle: HeaderLogo,
+            headerStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.text,
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
+          <Stack.Screen name="index" options={{ title: 'CineZone', headerShown: false }} />
+        </Stack>
+      </EntryProvider>
     </QueryClientProvider>
   );
 }

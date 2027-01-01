@@ -69,10 +69,10 @@
         "tags": [
           "Accounts"
         ],
-        "summary": "Create an account",
+        "summary": "Create an account, or get a new code for one that isn’t confirmed",
         "responses": {
           "202": {
-            "description": "Always the same, whether or not the email has an account. The rest is emailed.",
+            "description": "A 6-digit code is on its way to the email.",
             "content": {
               "application/json": {
                 "schema": {
@@ -91,6 +91,16 @@
           },
           "400": {
             "description": "`INVALID_REQUEST`: The request is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`EMAIL_TAKEN`: This email already has an account. Sign in instead.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -317,7 +327,7 @@
             }
           },
           "400": {
-            "description": "`INVALID_REQUEST`: The request is not valid.\n\n`SIGN_IN_FAILED`: Email or password is incorrect",
+            "description": "`INVALID_REQUEST`: The request is not valid.\n\n`NO_ACCOUNT`: There is no account with this email yet. Sign up first.\n\n`WRONG_PASSWORD`: That password isn’t right.\n\n`EMAIL_NOT_CONFIRMED`: Confirm your email first. We’ve sent a new code.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -328,6 +338,16 @@
           },
           "413": {
             "description": "`PAYLOAD_TOO_LARGE`: The request is too large.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`TOO_MANY_CODES`: Too many codes for this email. Try again in an hour.",
             "content": {
               "application/problem+json": {
                 "schema": {

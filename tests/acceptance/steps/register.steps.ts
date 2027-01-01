@@ -5,27 +5,20 @@ import {
   newEmail,
   post,
   register,
-  SAME_TIME_MS,
   VALID_PASSWORD,
   wrongCode,
   type Answer,
 } from '../support/api.ts';
-import { EMAIL_WAIT_MS, INBOX_STEP, readCode, waitForEmail } from '../support/inbox.ts';
+import { INBOX_STEP, readCode } from '../support/inbox.ts';
 
 interface RegisterWorld {
   email: string;
-  firstAnswer: Answer;
   answer: Answer;
   code: string;
 }
 
 Given('no account exists for Layla', function (this: RegisterWorld) {
   this.email = newEmail();
-});
-
-Given('an account exists for Layla', async function (this: RegisterWorld) {
-  this.email = newEmail();
-  this.firstAnswer = await register(this.email, VALID_PASSWORD);
 });
 
 When('she registers with a valid password', async function (this: RegisterWorld) {
@@ -48,30 +41,23 @@ Then('she sees {string}', function (this: RegisterWorld, message: string) {
   assert.deepEqual(this.answer.body, { message });
 });
 
-Then(
-  'they see the same {string} message, in about the same time',
-  function (this: RegisterWorld, message: string) {
-    const difference = Math.abs(this.answer.durationMs - this.firstAnswer.durationMs);
-    assert.deepEqual(this.answer.body, { message });
-    assert.deepEqual(this.answer.body, this.firstAnswer.body);
-    assert.equal(this.answer.status, this.firstAnswer.status);
-    assert.ok(difference < SAME_TIME_MS, `the answers were ${difference} ms apart`);
-  },
-);
-
 Then('the answer is a generic 400', function (this: RegisterWorld) {
   assert.equal(this.answer.status, 400);
   assert.equal(this.answer.body.code, 'INVALID_REQUEST');
 });
 
-Then(
-  'she gets an email saying someone tried to sign up with her address',
-  { timeout: EMAIL_WAIT_MS + 5000 },
-  async function (this: RegisterWorld) {
-    const text = await waitForEmail(this.email, 'Someone tried to sign up');
-    assert.doesNotMatch(text, /http/);
-  },
-);
+Then('they are told it already has an account', function (this: RegisterWorld) {
+  assert.equal(this.answer.status, 409);
+  assert.equal(this.answer.body.code, 'EMAIL_TAKEN');
+});
+
+const signIn = (email: string) =>
+  post('login', { email, password: VALID_PASSWORD, refreshTokenIn: 'body' });
+
+Then("Layla's password still works", async function (this: RegisterWorld) {
+  const answer = await signIn(this.email);
+  assert.equal(answer.status, 200);
+});
 
 async function signUp(world: RegisterWorld): Promise<void> {
   world.email = newEmail();
@@ -148,9 +134,8 @@ Then(
   "her email isn't confirmed, and she is told to get a new code",
   async function (this: RegisterWorld) {
     assert.equal(this.answer.body.code, 'SIGN_UP_REPLACED');
-    const signIn = { email: this.email, password: VALID_PASSWORD, refreshTokenIn: 'body' };
-    const { body } = await post('login', signIn);
-    assert.equal(body.code, 'SIGN_IN_FAILED');
+    const { body } = await signIn(this.email);
+    assert.equal(body.code, 'NO_ACCOUNT');
   },
 );
 

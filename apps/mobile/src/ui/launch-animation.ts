@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { useLayoutEffect, useRef, type ComponentRef } from 'react';
+import { Platform, useWindowDimensions, type View } from 'react-native';
 import {
   Easing,
   interpolate,
@@ -11,7 +11,6 @@ import {
 
 const DELAY_MS = 250;
 const DURATION_MS = 700;
-const LOGO_RISE = 48;
 const CONTENT_RISE = 16;
 /** The launch screen's logo is 140 wide on Android, which crops a bigger one, and 180 elsewhere. */
 const LAUNCH_SCALE = Platform.OS === 'android' ? 140 / 180 : 1;
@@ -20,21 +19,30 @@ const LAUNCH_SCALE = Platform.OS === 'android' ? 140 / 180 : 1;
 let isWaitingToPlay = Platform.OS !== 'web';
 
 /**
- * Continues from the launch screen: its logo glides up from the centre, then the rest fades in.
- * Reanimated skips to the end for people who asked their phone for less motion.
+ * Continues from the launch screen: its logo glides from the centre to its place, then the rest
+ * fades in. Reanimated skips to the end for people who asked their phone for less motion.
  */
 export function useLaunchAnimation() {
+  const logoRef = useRef<ComponentRef<typeof View>>(null);
+  const { height: windowHeight } = useWindowDimensions();
   const progress = useSharedValue(isWaitingToPlay ? 0 : 1);
+  /** How far below its place the logo starts. */
+  const drop = useSharedValue(0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!isWaitingToPlay) return;
     isWaitingToPlay = false;
+    // Measured before the first frame is drawn, so the logo never jumps.
+    logoRef.current?.measureInWindow((_x, y, _width, height) => {
+      drop.value = windowHeight / 2 - (y + height / 2);
+    });
     const glide = withTiming(1, { duration: DURATION_MS, easing: Easing.out(Easing.cubic) });
     progress.value = withDelay(DELAY_MS, glide);
-  }, [progress]);
+  }, [drop, progress, windowHeight]);
 
   const logo = useAnimatedStyle(() => ({
     transform: [
-      { translateY: -LOGO_RISE * progress.value },
+      { translateY: drop.value * (1 - progress.value) },
       { scale: interpolate(progress.value, [0, 1], [LAUNCH_SCALE, 1]) },
     ],
   }));
@@ -42,5 +50,5 @@ export function useLaunchAnimation() {
     opacity: interpolate(progress.value, [0.4, 1], [0, 1], 'clamp'),
     transform: [{ translateY: CONTENT_RISE * (1 - progress.value) }],
   }));
-  return { logo, content };
+  return { logoRef, logo, content };
 }

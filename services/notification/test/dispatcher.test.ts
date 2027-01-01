@@ -2,7 +2,7 @@ import { Dispatcher, type Delivery } from '../src/application/dispatcher';
 import { EmailChannel } from '../src/application/email-channel';
 
 const recipient = { userId: 'user-1', email: 'layla@example.com' };
-const attempt = { kind: 'sign-up-attempt' } as const;
+const notification = { kind: 'confirm-email', code: '042815' } as const;
 
 function setUp() {
   const records: Delivery[] = [];
@@ -20,8 +20,8 @@ function setUp() {
 describe('Dispatcher', () => {
   it('uses every channel, and sends nothing when the event is repeated', async () => {
     const { dispatcher, email, other, records } = setUp();
-    await dispatcher.dispatch('event-1', recipient, attempt);
-    await dispatcher.dispatch('event-1', recipient, attempt);
+    await dispatcher.dispatch('event-1', recipient, notification);
+    await dispatcher.dispatch('event-1', recipient, notification);
 
     expect(email.send).toHaveBeenCalledTimes(1);
     expect(other.send).toHaveBeenCalledTimes(1);
@@ -29,15 +29,15 @@ describe('Dispatcher', () => {
       eventId: 'event-1',
       channel: 'email',
       userId: 'user-1',
-      kind: 'sign-up-attempt',
+      kind: 'confirm-email',
     });
   });
 
   it('only retries the channel that failed', async () => {
     const { dispatcher, email, other } = setUp();
     other.send.mockRejectedValueOnce(new Error('down'));
-    await expect(dispatcher.dispatch('event-1', recipient, attempt)).rejects.toThrow('down');
-    await dispatcher.dispatch('event-1', recipient, attempt);
+    await expect(dispatcher.dispatch('event-1', recipient, notification)).rejects.toThrow('down');
+    await dispatcher.dispatch('event-1', recipient, notification);
 
     expect(email.send).toHaveBeenCalledTimes(1);
     expect(other.send).toHaveBeenCalledTimes(2);

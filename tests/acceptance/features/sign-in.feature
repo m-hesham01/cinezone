@@ -13,18 +13,21 @@ Feature: US-02 Sign in and stay signed in
     When she signs in from a browser
     Then the refresh token only comes in a cookie that scripts can't read
 
+  Scenario: Signing in with an email that has no account
+    When someone signs in with an email that has no account
+    Then they are told there is no account with it yet
+
   @inbox
-  Scenario: Wrong password and unknown email look the same
+  Scenario: Signing in with a wrong password
     Given Layla has an account with a confirmed email
     When someone signs in with a wrong password for it
-    And someone signs in with an email that has no account
-    Then both get "Email or password is incorrect" in about the same time
+    Then they are told the password isn't right
 
-  Scenario: An unconfirmed email looks the same too
+  @inbox
+  Scenario: Signing in before confirming the email
     Given Layla has signed up but not confirmed her email
     When she signs in
-    And someone signs in with an email that has no account
-    Then both get "Email or password is incorrect" in about the same time
+    Then she is emailed a new code, which signs her in
 
   @inbox
   Scenario: Access token refresh

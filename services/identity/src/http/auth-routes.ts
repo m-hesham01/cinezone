@@ -5,6 +5,7 @@ import type { ConfirmEmail, Refusal } from '../application/confirm-email';
 import type { RegisterUser } from '../application/register-user';
 import { CODE_LENGTH } from '../domain/confirmation-code';
 import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './limits';
+import { tooManyCodes } from './problems';
 import { refreshTokenIn, sendTokens, tokens, type TokenLifetimes } from './tokens';
 
 const CODE = new RegExp(`^\\d{${CODE_LENGTH}}$`);
@@ -19,8 +20,8 @@ const newCodeSent = () =>
 const signUpReplaced = () =>
   new HttpProblem(400, 'SIGN_UP_REPLACED', 'Someone else signed up with this email since.');
 
-const tooManyCodes = () =>
-  new HttpProblem(429, 'TOO_MANY_CODES', 'Too many codes for this email. Try again in an hour.');
+const emailTaken = () =>
+  new HttpProblem(409, 'EMAIL_TAKEN', 'This email already has an account. Sign in instead.');
 
 const REFUSALS: Record<Refusal, () => HttpProblem> = {
   'code-not-valid': codeNotValid,
@@ -35,18 +36,18 @@ const register = defineRoute({
   method: 'post',
   path: '/auth/register',
   group: 'Accounts',
-  summary: 'Create an account',
+  summary: 'Create an account, or get a new code for one that isn’t confirmed',
   body: {
     email: z.email().max(MAX_EMAIL_LENGTH).meta({ example: 'layla@example.com' }),
     password: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH),
   },
   answers: {
     202: {
-      description: 'Always the same, whether or not the email has an account. The rest is emailed.',
+      description: 'A 6-digit code is on its way to the email.',
       body: message,
     },
   },
-  problems: [tooManyCodes()],
+  problems: [emailTaken(), tooManyCodes()],
 });
 
 const confirm = defineRoute({
@@ -80,6 +81,7 @@ export function createAuthRoutes({ registerUser, confirmEmail, lifetimes }: Auth
 
   addRoute(routes, register, async (body, res) => {
     const result = await registerUser.execute({ ...body, correlationId: res.locals.requestId });
+    if (result === 'email-taken') throw emailTaken();
     if (result === 'too-many-codes') throw tooManyCodes();
     res.status(202).json({ message: 'Check your email to finish signing up' });
   });

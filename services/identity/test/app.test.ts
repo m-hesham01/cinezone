@@ -2,7 +2,7 @@ import request from 'supertest';
 import type { ConfirmEmail, Refusal } from '../src/application/confirm-email';
 import type { RegisterUser } from '../src/application/register-user';
 import type { RefreshSession } from '../src/application/refresh-session';
-import type { SignIn } from '../src/application/sign-in';
+import type { SignIn, SignInRefusal } from '../src/application/sign-in';
 import type { SignOut } from '../src/application/sign-out';
 import type { SignedIn } from '../src/application/start-session';
 import { createApp } from '../src/http/app';
@@ -12,9 +12,10 @@ const confirm = jest.fn(async (): Promise<SignedIn | Refusal> => ({
   accessToken: 'access',
   refreshToken: 'refresh',
 }));
-const signIn = jest.fn(async ({ password }: { password: string }) =>
-  password === 'right' ? { accessToken: 'access', refreshToken: 'refresh' } : null,
-);
+const signIn = jest.fn(async (): Promise<SignedIn | SignInRefusal> => ({
+  accessToken: 'access',
+  refreshToken: 'refresh',
+}));
 const refresh = jest.fn(async ({ refreshToken }: { refreshToken: string }) =>
   refreshToken === 'unused' ? { accessToken: 'access', refreshToken: 'next' } : null,
 );
@@ -44,12 +45,15 @@ describe('GET /health', () => {
 });
 
 describe('POST /auth/register', () => {
-  it('answers 429 once the email has had too many codes', async () => {
-    execute.mockResolvedValueOnce('too-many-codes');
+  it.each([
+    ['too-many-codes', 429, 'TOO_MANY_CODES'],
+    ['email-taken', 409, 'EMAIL_TAKEN'],
+  ])('explains %s', async (result, status, code) => {
+    execute.mockResolvedValueOnce(result);
     const response = await request(app).post('/auth/register').send(valid);
 
-    expect(response.status).toBe(429);
-    expect(response.body).toMatchObject({ code: 'TOO_MANY_CODES' });
+    expect(response.status).toBe(status);
+    expect(response.body).toMatchObject({ code });
   });
 
   it('passes the registration on with the request ID', async () => {
@@ -150,14 +154,17 @@ describe('POST /auth/login', () => {
     ]);
   });
 
-  it('answers a wrong password with a generic problem', async () => {
-    const response = await login({ refreshTokenIn: 'cookie', password: 'wrong' });
+  it.each([
+    ['no-account', 400, 'NO_ACCOUNT'],
+    ['wrong-password', 400, 'WRONG_PASSWORD'],
+    ['code-sent', 400, 'EMAIL_NOT_CONFIRMED'],
+    ['too-many-codes', 429, 'TOO_MANY_CODES'],
+  ] as const)('explains %s and signs nobody in', async (refusal, status, code) => {
+    signIn.mockResolvedValueOnce(refusal);
+    const response = await login({ refreshTokenIn: 'cookie' });
 
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({
-      code: 'SIGN_IN_FAILED',
-      title: 'Email or password is incorrect',
-    });
+    expect(response.status).toBe(status);
+    expect(response.body).toMatchObject({ code });
     expect(response.headers).not.toHaveProperty('set-cookie');
   });
 

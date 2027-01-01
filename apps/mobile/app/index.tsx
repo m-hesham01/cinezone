@@ -1,66 +1,82 @@
-import { useQuery } from '@tanstack/react-query';
-import Head from 'expo-router/head';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { API_URL } from '../src/api-url';
-import { fetchHealth } from '../src/fetch-health';
-import { ButtonLink } from '../src/ui/button';
+import { EnterCode } from '../src/enter-code';
+import { useEntry } from '../src/entry';
+import { SignedIn } from '../src/signed-in';
+import { Button } from '../src/ui/button';
+import { EmailField } from '../src/ui/email-field';
 import { useLaunchAnimation } from '../src/ui/launch-animation';
 import { StackedLogo } from '../src/ui/logo';
-import { Message } from '../src/ui/text';
-import { colors, CONTENT_WIDTH, spacing } from '../src/ui/theme';
+import { PasswordField } from '../src/ui/password-field';
+import { Screen } from '../src/ui/screen';
+import { ErrorMessage, Message, Title } from '../src/ui/text';
+import { TextLink } from '../src/ui/text-link';
+import { spacing } from '../src/ui/theme';
+import { useSignIn } from '../src/use-sign-in';
+import { UNREACHABLE, useTrouble } from '../src/use-trouble';
 
-const REFRESH_MS = 5000;
-const WIDE_WINDOW = 768;
-/** On wide windows the button sits this far up, so it isn't lost at the bottom edge. */
-const WIDE_BOTTOM = 0.24;
+type Form = ReturnType<typeof useSignIn>;
 
-const DEGRADED = 'CineZone is having trouble. Please try again soon.';
-const UNREACHABLE = 'Can’t reach CineZone. Check your connection.';
-
-/** What to tell people about the service. Nothing while all is well. */
-function useTrouble(): string | undefined {
-  const health = useQuery({
-    queryKey: ['health'],
-    queryFn: ({ signal }) => fetchHealth(API_URL, signal),
-    refetchInterval: REFRESH_MS,
-    retry: false,
-  });
-  if (health.isError) return UNREACHABLE;
-
-  const trouble = health.data?.status === 'degraded' ? DEGRADED : undefined;
-  return trouble;
-}
-
-export default function HomeScreen() {
-  const trouble = useTrouble();
-  const animation = useLaunchAnimation();
-  const { width, height } = useWindowDimensions();
-  const paddingBottom = width >= WIDE_WINDOW ? height * WIDE_BOTTOM : spacing.large;
+function SignInFields({ form }: { form: Form }) {
+  const { redirect, setRedirect } = useEntry();
+  const trouble = useTrouble() ?? (form.isError ? UNREACHABLE : undefined);
 
   return (
-    <View style={styles.screen}>
-      <Head>
-        <title>CineZone</title>
-      </Head>
-      {/* Centred on the whole screen, as on the launch screen, so the logo doesn't jump. */}
-      <Animated.View style={[StyleSheet.absoluteFill, styles.logo, animation.logo]}>
+    <>
+      <Title>Sign in</Title>
+      {redirect === 'email-taken' && (
+        <Message>Looks like you already have an account with this email. Sign in instead.</Message>
+      )}
+      <EmailField
+        value={form.email}
+        onChangeText={form.changeEmail}
+        onBlur={form.checkEmail}
+        error={form.mistakes.email}
+        onSubmitEditing={form.submit}
+      />
+      <PasswordField
+        label="Password"
+        value={form.password}
+        onChangeText={form.changePassword}
+        error={form.mistakes.password ?? form.refusal}
+        autoComplete="current-password"
+        onSubmitEditing={form.submit}
+      />
+      {trouble !== undefined && <ErrorMessage>{trouble}</ErrorMessage>}
+      <Button label="Sign in" onPress={form.submit} isBusy={form.isPending} />
+      <TextLink
+        question="Not a user?"
+        label="Register instead"
+        href="/sign-up"
+        onPress={() => setRedirect(undefined)}
+      />
+    </>
+  );
+}
+
+/** The first page until there are movies to show. */
+export default function SignInScreen() {
+  const form = useSignIn();
+  const { logoRef, logo, content } = useLaunchAnimation();
+
+  if (form.result === 'signed-in') return <SignedIn />;
+  if (form.result === 'code-sent') {
+    return <EnterCode email={form.email.trim()} password={form.password} />;
+  }
+
+  return (
+    <Screen tabTitle="CineZone">
+      <Animated.View ref={logoRef} style={[styles.logo, logo]}>
         <StackedLogo />
       </Animated.View>
-      <SafeAreaView edges={['bottom']} style={[styles.bottom, { paddingBottom }]}>
-        <Animated.View style={[styles.content, animation.content]}>
-          {trouble !== undefined && <Message isCentered>{trouble}</Message>}
-          <ButtonLink label="Create account" href="/sign-up" />
-        </Animated.View>
-      </SafeAreaView>
-    </View>
+      <Animated.View style={[styles.fields, content]}>
+        <SignInFields form={form} />
+      </Animated.View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  logo: { alignItems: 'center', justifyContent: 'center' },
-  bottom: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', padding: spacing.large },
-  content: { width: '100%', maxWidth: CONTENT_WIDTH, gap: spacing.medium },
+  logo: { marginBottom: spacing.medium },
+  fields: { gap: spacing.medium },
 });

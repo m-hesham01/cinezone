@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { findMistakes, type SignUpErrors } from './accounts';
+import type { Credentials, Mistakes } from './accounts';
+import { useEntry } from './entry';
 
-/** What was typed on the sign-up screen, and what is wrong with it. */
-export function useSignUpForm() {
-  const [email, setEmail] = useState('');
+/** What was typed on the sign-in or sign-up screen, and what is wrong with it. */
+export function useAccountForm(findMistakes: (input: Credentials) => Mistakes) {
+  const { email, setEmail } = useEntry();
   const [password, setPassword] = useState('');
-  const [mistakes, setMistakes] = useState<SignUpErrors>({});
+  const [mistakes, setMistakes] = useState<Mistakes>({});
 
   const changeEmail = (changed: string) => {
     setEmail(changed);

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { AccountEmailRequested, AuditRecorded, UserRegistered } from '@cinezone/contracts';
 import { startServer } from '@cinezone/http';
 import {
@@ -13,6 +12,7 @@ import { ConfirmEmail } from './application/confirm-email';
 import { ConfirmationCodes } from './application/confirmation-codes';
 import { RegisterUser } from './application/register-user';
 import { RefreshSession } from './application/refresh-session';
+import { SendNewCode } from './application/send-new-code';
 import { SignIn } from './application/sign-in';
 import { SignOut } from './application/sign-out';
 import { StartSession } from './application/start-session';
@@ -84,10 +84,10 @@ async function createSessionUseCases(config: Config, parts: SessionParts) {
     ? readSigningKey(config.ACCESS_TOKEN_KEY)
     : createTemporaryKey();
   const accessTokens = new JwtSigner(key, config.ACCESS_TOKEN_SECONDS);
-  const decoyHash = await passwords.hash(randomUUID());
   const startSession = new StartSession(accessTokens, sessions, config.REFRESH_TOKEN_DAYS);
-  const signIn = new SignIn({ accounts: users, passwords, startSession }, decoyHash);
-  const confirmEmail = new ConfirmEmail({ users, passwords, codes, startSession });
+  const sendNewCode = new SendNewCode(users, codes);
+  const signIn = new SignIn({ accounts: users, passwords, sendNewCode, startSession });
+  const confirmEmail = new ConfirmEmail({ users, passwords, sendNewCode, startSession });
   const refreshSession = new RefreshSession(
     { users, accessTokens, sessions },
     config.REFRESH_TOKEN_DAYS,

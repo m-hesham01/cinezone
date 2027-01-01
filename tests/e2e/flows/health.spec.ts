@@ -5,7 +5,7 @@ test('the home page shows no warning while CineZone is up', async ({ page }) => 
   await page.goto('/');
 
   expect((await health).status()).toBe(200);
-  await expect(page.getByRole('link', { name: 'Create account' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByText(/trouble|reach CineZone/)).toBeHidden();
 });
 

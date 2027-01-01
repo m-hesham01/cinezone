@@ -5,17 +5,13 @@ Feature: US-01 Register
     When she registers with a valid password
     Then she sees "Check your email to finish signing up"
 
-  Scenario: Registering an email that already exists reveals nothing
-    Given an account exists for Layla
-    When someone registers with that email
-    Then they see the same "Check your email to finish signing up" message, in about the same time
-
   # Emails go to a test inbox that only answers on the machine it runs on.
   @inbox
-  Scenario: The owner hears about a second sign-up
+  Scenario: Registering an email that already has an account
     Given Layla has confirmed her account
     When someone registers with that email
-    Then she gets an email saying someone tried to sign up with her address
+    Then they are told it already has an account
+    And Layla's password still works
 
   @inbox
   Scenario: The emailed code confirms her email once
