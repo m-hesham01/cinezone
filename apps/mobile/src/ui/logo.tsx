@@ -19,6 +19,6 @@ export function HeaderLogo() {
 }
 
 const styles = StyleSheet.create({
-  stacked: { width: 260, height: 'auto', aspectRatio: 840 / 694, alignSelf: 'center' },
-  header: { width: 'auto', height: 32, aspectRatio: 632 / 128 },
+  stacked: { width: 180, height: 'auto', aspectRatio: 840 / 694, alignSelf: 'center' },
+  header: { width: 'auto', height: 24, aspectRatio: 688 / 96 },
 });

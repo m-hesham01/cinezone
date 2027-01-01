@@ -27,10 +27,9 @@ export default function SignUpScreen() {
     return (
       <Screen tabTitle="Create account | CineZone">
         <Title>Check your email to finish signing up</Title>
-        <Message>
-          We sent a message to {email.trim()}. The link in it works once, for 24 hours. If you lose
-          it, sign up again and we’ll send a new one.
-        </Message>
+        <Message>We’ve emailed {email.trim()}.</Message>
+        <Message>The link works once, for 24 hours.</Message>
+        <Message>Lost it? Sign up again for a new one.</Message>
       </Screen>
     );
   }

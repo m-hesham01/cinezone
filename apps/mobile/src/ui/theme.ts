@@ -1,7 +1,7 @@
 /** Velvet: dark curtain colours with one warm accent, so posters stand out. */
 export const colors = {
-  background: '#24101c',
-  field: '#3a1e2e',
+  background: '#150810',
+  field: '#291420',
   border: '#9a6e83',
   text: '#f7ebe4',
   softText: '#cdb0bb',

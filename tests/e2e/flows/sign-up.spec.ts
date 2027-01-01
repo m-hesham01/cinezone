@@ -48,7 +48,7 @@ test('a link without a token is not valid', async ({ page }) => {
   await expect(page).toHaveTitle('Confirm your email | CineZone');
 
   await page.getByRole('link', { name: 'CineZone home' }).click();
-  await expect(page.getByText('CineZone is up and running')).toBeVisible();
+  await expect(page).toHaveTitle('CineZone');
 });
 
 test('mistakes are explained before anything is sent', async ({ page }) => {
