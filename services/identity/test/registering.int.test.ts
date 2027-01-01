@@ -51,7 +51,7 @@ beforeAll(async () => {
   const startSession = new StartSession({ sign: async () => 'access token' }, sessions, 7);
   const limiter = new MongoCodeLimiter(mongo.connection, 5);
   await limiter.prepare();
-  const codes = new ConfirmationCodes(limiter, passwords, { validMinutes: 10, tries: 5 });
+  const codes = new ConfirmationCodes(limiter, passwords, { validMinutes: 10, attempts: 5 });
   confirmEmail = new ConfirmEmail({ users: store, passwords, codes, startSession });
   registerUser = new RegisterUser(store, passwords, codes);
 });
@@ -101,10 +101,10 @@ it('refuses an expired code', async () => {
   expect(await confirm(code)).toBe('code-not-valid');
 });
 
-it('swaps the code after five wrong tries, even when they come at once', async () => {
+it('swaps the code after five wrong attempts, even when they come at once', async () => {
   await register('layla@example.com');
   const [first = ''] = await sentCodes();
-  // The sixth is either too late for the first code, or a try at the second.
+  // The sixth is either too late for the first code, or an attempt at the second.
   const guesses = await Promise.all(Array.from({ length: 6 }, () => confirm(wrong(first))));
   const [, second = '', ...more] = await sentCodes();
 

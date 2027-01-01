@@ -21,7 +21,7 @@ class FakeUserStore implements UserStore {
 function setUp(isAllowed = true) {
   const users = new FakeUserStore();
   const passwords = { hash: jest.fn(async (password: string) => `hash of ${password}`) };
-  const limits = { validMinutes: 10, tries: 5 };
+  const limits = { validMinutes: 10, attempts: 5 };
   const codes = new ConfirmationCodes({ take: async () => isAllowed }, passwords, limits);
   const registerUser = new RegisterUser(users, passwords, codes);
   const register = (email: string) =>
@@ -37,7 +37,7 @@ describe('RegisterUser', () => {
 
     const user = users.accounts.get('layla@example.com');
     expect(user).toMatchObject({ role: 'moviegoer', passwordHash: 'hash of a-long-password' });
-    expect(user?.emailConfirmation?.triesLeft).toBe(5);
+    expect(user?.emailConfirmation?.attemptsLeft).toBe(5);
     const validForMs = user!.emailConfirmation!.expiresAt.getTime() - Date.now();
     expect(validForMs / 60_000).toBeCloseTo(10, 1);
   });

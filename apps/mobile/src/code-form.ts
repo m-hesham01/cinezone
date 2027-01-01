@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { confirmEmail, signUp, type ConfirmationResult, type SignUp } from './accounts';
 import { API_URL } from './api-url';
 
-const CODE_LENGTH = 6;
+export const CODE_LENGTH = 6;
 
 const MISTAKES: Record<Exclude<ConfirmationResult, 'confirmed'>, string> = {
   'code-not-valid': 'That code isn’t right, or has expired. Check your newest email.',
-  'new-code-sent': 'Too many wrong tries, so we’ve emailed you a new code.',
+  'new-code-sent': 'Too many wrong attempts, so we’ve emailed you a new code.',
   'sign-up-replaced': 'Someone else signed up with this email. Send a new code to continue.',
   'too-many-codes': 'Too many codes for this email. Please try again in an hour.',
 };

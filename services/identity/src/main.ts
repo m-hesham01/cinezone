@@ -37,7 +37,7 @@ async function start(config: Config): Promise<void> {
   await limiter.prepare();
   const codes = new ConfirmationCodes(limiter, passwords, {
     validMinutes: config.CONFIRMATION_CODE_MINUTES,
-    tries: config.CONFIRMATION_CODE_TRIES,
+    attempts: config.CONFIRMATION_CODE_ATTEMPTS,
   });
   const registerUser = new RegisterUser(users, passwords, codes);
   const sessionUseCases = await createSessionUseCases(config, {

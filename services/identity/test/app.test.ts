@@ -112,7 +112,7 @@ describe('POST /auth/confirm-email', () => {
     { code: '1234567' },
     { password: undefined },
     { email: 'layla' },
-  ])('refuses %j without using up a try', async (input) => {
+  ])('refuses %j without using up an attempt', async (input) => {
     const response = await enter(input);
 
     expect(response.status).toBe(400);

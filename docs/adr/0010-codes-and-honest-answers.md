@@ -8,8 +8,8 @@ The first design hid whether an email has an account, confirmed emails with a li
 
 ## Decision
 
-- **Codes, not links.** Signing up emails a 6-digit code, typed into the same screen. It works once, for 10 minutes. After 5 wrong tries it stops working and a new one is sent.
-- **At most 5 codes an hour for one email,** however they are asked for. This keeps guessing hopeless, at 25 tries an hour against a million codes, and keeps CineZone from flooding someone's inbox. The limit counts sign-ups too, or starting over would give fresh tries.
+- **Codes, not links.** Signing up emails a 6-digit code, typed into the same screen. It works once, for 10 minutes. After 5 wrong attempts it stops working and a new one is sent.
+- **At most 5 codes an hour for one email,** however they are asked for. This keeps guessing hopeless, at 25 attempts an hour against a million codes, and keeps CineZone from flooding someone's inbox. The limit counts sign-ups too, or starting over would give fresh attempts.
 - **The password goes with the code.** The app still has it from the sign-up form, so nobody types it twice. If someone else signed up with the same email in between, the newest code belongs to their password, and confirming it would hand them the account. Identity refuses that, and sending a new code puts it right.
 - **Codes are hashed with argon2id,** like passwords. There are only a million, so a fast hash would be undone in a moment.
 - **Honest answers.** Signing in with an unknown email leads to signing up, and signing up with a known one leads to signing in, with the email filled in. A wrong password says so.

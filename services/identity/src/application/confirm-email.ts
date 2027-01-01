@@ -8,8 +8,8 @@ import type { SignedIn, StartSession } from './start-session';
 type Unconfirmed = User & { emailConfirmation: EmailConfirmation };
 
 export interface ConfirmationStore {
-  /** Uses up one try, and answers the account if it has a code that still works. */
-  takeTry(email: string, now: Date): Promise<Unconfirmed | null>;
+  /** Uses up one attempt, and answers the account if it has a code that still works. */
+  takeAttempt(email: string, now: Date): Promise<Unconfirmed | null>;
   /** False if the code was used or replaced in the meantime. */
   confirmEmail(userId: string, codeHash: string): Promise<boolean>;
   /** Puts a new code in the place of this one, together with the event that emails it. */
@@ -39,14 +39,14 @@ export class ConfirmEmail {
   async execute(input: Confirmation): Promise<SignedIn | Refusal> {
     const { users, passwords, startSession } = this.ports;
     // Counted before the code is checked, so trying many at once gains nothing.
-    const user = await users.takeTry(normalizeEmail(input.email), new Date());
+    const user = await users.takeAttempt(normalizeEmail(input.email), new Date());
     if (!user) return 'code-not-valid';
 
-    const { codeHash, triesLeft } = user.emailConfirmation;
+    const { codeHash, attemptsLeft } = user.emailConfirmation;
     const isRightCode = await passwords.verify(input.code, codeHash);
     if (!isRightCode) {
-      const isLastTry = triesLeft === 0;
-      const refusal = isLastTry ? await this.sendNewCode(user, input) : 'code-not-valid';
+      const isLastAttempt = attemptsLeft === 0;
+      const refusal = isLastAttempt ? await this.sendNewCode(user, input) : 'code-not-valid';
       return refusal;
     }
 

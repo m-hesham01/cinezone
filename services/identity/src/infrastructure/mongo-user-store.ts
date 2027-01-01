@@ -15,7 +15,7 @@ const userSchema = new Schema<UserDocument>({
   passwordHash: { type: String, required: true },
   role: { type: String, required: true, enum: ['moviegoer', 'admin', 'usher'] },
   emailConfirmation: {
-    type: new Schema({ codeHash: String, triesLeft: Number, expiresAt: Date }, { _id: false }),
+    type: new Schema({ codeHash: String, attemptsLeft: Number, expiresAt: Date }, { _id: false }),
     default: null,
   },
   createdAt: { type: Date, required: true },
@@ -91,13 +91,13 @@ export class MongoUserStore implements UserStore, ConfirmationStore, AccountFind
     return { id: _id, ...account };
   }
 
-  async takeTry(email: string, now: Date) {
+  async takeAttempt(email: string, now: Date) {
     const waiting = {
       email,
-      'emailConfirmation.triesLeft': { $gt: 0 },
+      'emailConfirmation.attemptsLeft': { $gt: 0 },
       'emailConfirmation.expiresAt': { $gt: now },
     };
-    const oneLess = { $inc: { 'emailConfirmation.triesLeft': -1 } };
+    const oneLess = { $inc: { 'emailConfirmation.attemptsLeft': -1 } };
     const document = await this.users
       .findOneAndUpdate(waiting, oneLess, { returnDocument: 'after' })
       .lean();

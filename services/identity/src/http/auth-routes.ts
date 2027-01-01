@@ -13,7 +13,7 @@ const codeNotValid = () =>
   new HttpProblem(400, 'CODE_NOT_VALID', 'That code isn’t right, or has expired.');
 
 const newCodeSent = () =>
-  new HttpProblem(400, 'NEW_CODE_SENT', 'Too many wrong tries. We’ve emailed you a new code.');
+  new HttpProblem(400, 'NEW_CODE_SENT', 'Too many wrong attempts. We’ve emailed you a new code.');
 
 /** Only someone who entered the right code gets to see this. */
 const signUpReplaced = () =>

@@ -3,7 +3,7 @@ export type Role = 'moviegoer' | 'admin' | 'usher';
 export interface EmailConfirmation {
   /** Only the hash is kept, so a leaked database holds no working codes. */
   codeHash: string;
-  triesLeft: number;
+  attemptsLeft: number;
   expiresAt: Date;
 }
 

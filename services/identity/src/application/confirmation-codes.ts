@@ -15,7 +15,7 @@ export interface CodeLimiter {
 
 interface CodeSettings {
   validMinutes: number;
-  tries: number;
+  attempts: number;
 }
 
 interface IssuedCode {
@@ -41,7 +41,7 @@ export class ConfirmationCodes {
     const confirmation = {
       // There are only a million codes, so a fast hash would be undone in a moment.
       codeHash: await this.hasher.hash(code),
-      triesLeft: this.settings.tries,
+      attemptsLeft: this.settings.attempts,
       expiresAt: new Date(now.getTime() + this.settings.validMinutes * MS_PER_MINUTE),
     };
     return { code, confirmation };

@@ -1,9 +1,9 @@
 import type { SignUp } from './accounts';
-import { useCodeForm } from './code-form';
+import { CODE_LENGTH, useCodeForm } from './code-form';
 import { Button, ButtonLink } from './ui/button';
+import { CodeField } from './ui/code-field';
 import { Screen } from './ui/screen';
 import { ErrorMessage, Message, Title } from './ui/text';
-import { TextField } from './ui/text-field';
 
 const TAB_TITLE = 'Confirm your email | CineZone';
 
@@ -25,14 +25,12 @@ export function EnterCode(account: SignUp) {
     <Screen tabTitle={TAB_TITLE}>
       <Title>Enter your code</Title>
       <Message>{form.note}</Message>
-      <TextField
+      <CodeField
         label="Code"
+        length={CODE_LENGTH}
         value={form.code}
         onChangeText={form.changeCode}
         error={form.mistake}
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        autoFocus
         onSubmitEditing={form.submit}
       />
       {form.isUnreachable && (

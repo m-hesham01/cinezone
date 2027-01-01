@@ -137,7 +137,7 @@
             }
           },
           "400": {
-            "description": "`INVALID_REQUEST`: The request is not valid.\n\n`CODE_NOT_VALID`: That code isn’t right, or has expired.\n\n`NEW_CODE_SENT`: Too many wrong tries. We’ve emailed you a new code.\n\n`SIGN_UP_REPLACED`: Someone else signed up with this email since.",
+            "description": "`INVALID_REQUEST`: The request is not valid.\n\n`CODE_NOT_VALID`: That code isn’t right, or has expired.\n\n`NEW_CODE_SENT`: Too many wrong attempts. We’ve emailed you a new code.\n\n`SIGN_UP_REPLACED`: Someone else signed up with this email since.",
             "content": {
               "application/problem+json": {
                 "schema": {

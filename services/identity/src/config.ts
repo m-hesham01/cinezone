@@ -14,8 +14,8 @@ const configSchema = z.object({
   /** Less than the gateway waits, so it hears that something is wrong and not nothing. */
   HEALTH_TIMEOUT_MS: z.coerce.number().int().positive().default(1000),
   CONFIRMATION_CODE_MINUTES: z.coerce.number().positive().default(10),
-  /** Wrong tries before a code stops working and a new one is sent. */
-  CONFIRMATION_CODE_TRIES: z.coerce.number().int().positive().default(5),
+  /** Wrong attempts before a code stops working and a new one is sent. */
+  CONFIRMATION_CODE_ATTEMPTS: z.coerce.number().int().positive().default(5),
   CONFIRMATION_CODES_PER_HOUR: z.coerce.number().int().positive().default(5),
   /** Signs access tokens. Servers must set it; without it a temporary key is made. */
   ACCESS_TOKEN_KEY: z.string().optional(),

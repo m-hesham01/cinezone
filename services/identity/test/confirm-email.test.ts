@@ -5,17 +5,17 @@ import type { StartSession } from '../src/application/start-session';
 
 const SIGNED_IN = { accessToken: 'access', refreshToken: 'refresh' };
 
-function setUp({ triesLeft = 4, isAllowed = true, isConfirmed = true } = {}) {
+function setUp({ attemptsLeft = 4, isAllowed = true, isConfirmed = true } = {}) {
   const layla = {
     id: randomUUID(),
     email: 'layla@example.com',
     passwordHash: 'hash of right',
     role: 'moviegoer' as const,
-    emailConfirmation: { codeHash: 'hash of 042815', triesLeft, expiresAt: new Date() },
+    emailConfirmation: { codeHash: 'hash of 042815', attemptsLeft, expiresAt: new Date() },
     createdAt: new Date(),
   };
   const users = {
-    takeTry: async (email: string) => (email === layla.email ? layla : null),
+    takeAttempt: async (email: string) => (email === layla.email ? layla : null),
     confirmEmail: jest.fn(async () => isConfirmed),
     replaceCode: jest.fn(async () => {}),
   };
@@ -23,7 +23,7 @@ function setUp({ triesLeft = 4, isAllowed = true, isConfirmed = true } = {}) {
     hash: async (text: string) => `hash of ${text}`,
     verify: async (text: string, hash: string) => hash === `hash of ${text}`,
   };
-  const limits = { validMinutes: 10, tries: 5 };
+  const limits = { validMinutes: 10, attempts: 5 };
   const codes = new ConfirmationCodes({ take: async () => isAllowed }, hasher, limits);
   const startSession = { execute: async () => SIGNED_IN } as unknown as StartSession;
   const confirmEmail = new ConfirmEmail({ users, passwords: hasher, codes, startSession });
@@ -62,26 +62,26 @@ describe('ConfirmEmail', () => {
     expect(await setUp({ isConfirmed: false }).confirm()).toBe('code-not-valid');
   });
 
-  it('still accepts the right code on the last try', async () => {
-    expect(await setUp({ triesLeft: 0 }).confirm()).toEqual(SIGNED_IN);
+  it('still accepts the right code on the last attempt', async () => {
+    expect(await setUp({ attemptsLeft: 0 }).confirm()).toEqual(SIGNED_IN);
   });
 
-  it('emails a new code after the last wrong try', async () => {
-    const { confirm, users, layla } = setUp({ triesLeft: 0 });
+  it('emails a new code after the last wrong attempt', async () => {
+    const { confirm, users, layla } = setUp({ attemptsLeft: 0 });
 
     expect(await confirm({ code: '000000' })).toBe('new-code-sent');
     const [user, next, outgoing] = users.replaceCode.mock.lastCall as unknown as [
       unknown,
-      { codeHash: string; triesLeft: number },
+      { codeHash: string; attemptsLeft: number },
       { event: { data: { code: string } } },
     ];
     expect(user).toBe(layla);
-    expect(next.triesLeft).toBe(5);
+    expect(next.attemptsLeft).toBe(5);
     expect(next.codeHash).toBe(`hash of ${outgoing.event.data.code}`);
   });
 
   it('sends no more codes once the email has had its share', async () => {
-    const { confirm, users } = setUp({ triesLeft: 0, isAllowed: false });
+    const { confirm, users } = setUp({ attemptsLeft: 0, isAllowed: false });
 
     expect(await confirm({ code: '000000' })).toBe('too-many-codes');
     expect(users.replaceCode).not.toHaveBeenCalled();
