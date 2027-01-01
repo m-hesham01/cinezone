@@ -1,15 +1,23 @@
+import { readFileSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import os from 'node:os';
+import path from 'node:path';
 import { MongoDBContainer } from '@testcontainers/mongodb';
 import mongoose from 'mongoose';
 import { GenericContainer, Wait } from 'testcontainers';
 
-// The same images as infra/docker-compose.yml.
-const MONGO_IMAGE = 'mongo:8.0';
-const KAFKA_IMAGE = 'apache/kafka:4.3.2';
+const COMPOSE_FILE = path.join(__dirname, '../../../infra/docker-compose.yml');
+
+/** Reads the version the stack runs, so an upgrade there is tested here too. */
+function findImage(name: string): string {
+  const compose = readFileSync(COMPOSE_FILE, 'utf8');
+  const image = new RegExp(`image: (${name}:\\S+)`).exec(compose)?.[1];
+  if (!image) throw new Error(`No ${name} image in ${COMPOSE_FILE}`);
+  return image;
+}
 
 export async function startMongo() {
-  const container = await new MongoDBContainer(MONGO_IMAGE).start();
+  const container = await new MongoDBContainer(findImage('mongo')).start();
   const url = `${container.getConnectionString()}/test?directConnection=true`;
   // The driver loads `os` with a dynamic import, which Jest doesn't allow, so it is passed in.
   const options = { runtimeAdapters: { os } };
@@ -28,7 +36,7 @@ async function findFreePort(): Promise<number> {
 export async function startKafka() {
   // Kafka tells clients which address to use, so the port has to be known before it starts.
   const port = await findFreePort();
-  const container = await new GenericContainer(KAFKA_IMAGE)
+  const container = await new GenericContainer(findImage('apache/kafka'))
     .withExposedPorts({ container: 9092, host: port })
     .withEnvironment({
       KAFKA_NODE_ID: '1',
@@ -45,4 +53,14 @@ export async function startKafka() {
     .withWaitStrategy(Wait.forLogMessage(/Kafka Server started/))
     .start();
   return { container, broker: `localhost:${port}` };
+}
+
+const WAIT_LIMIT_MS = 20_000;
+
+export async function waitUntil(condition: () => boolean | Promise<boolean>) {
+  const deadline = Date.now() + WAIT_LIMIT_MS;
+  while (!(await condition())) {
+    if (Date.now() > deadline) throw new Error(`Gave up waiting for: ${condition.toString()}`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
 }

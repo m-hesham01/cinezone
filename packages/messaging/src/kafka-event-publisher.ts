@@ -1,8 +1,10 @@
 import { KafkaJS } from '@confluentinc/kafka-javascript';
+import type { DeadLetter, DeadLetterPublisher } from './event-processor';
 import type { OutgoingEvent } from './outbox';
 import type { EventPublisher } from './outbox-relay';
 
 const ALL_REPLICAS = -1;
+const DEAD_LETTER_SUFFIX = '.dead';
 
 interface KafkaPublisherOptions {
   brokers: string[];
@@ -11,7 +13,7 @@ interface KafkaPublisherOptions {
   deliveryTimeoutMs: number;
 }
 
-export class KafkaEventPublisher implements EventPublisher {
+export class KafkaEventPublisher implements EventPublisher, DeadLetterPublisher {
   private readonly producer: KafkaJS.Producer;
 
   constructor({ brokers, clientId, deliveryTimeoutMs }: KafkaPublisherOptions) {
@@ -43,5 +45,10 @@ export class KafkaEventPublisher implements EventPublisher {
       })),
     }));
     await this.producer.sendBatch({ topicMessages });
+  }
+
+  async publishDeadLetter({ topic, key, value, error }: DeadLetter): Promise<void> {
+    const message = { key, value, headers: { error } };
+    await this.producer.send({ topic: `${topic}${DEAD_LETTER_SUFFIX}`, messages: [message] });
   }
 }

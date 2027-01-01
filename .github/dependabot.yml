@@ -18,18 +18,29 @@ updates:
       # ts-jest and typescript-eslint don't support TypeScript 7 yet (ADR 0001).
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
+      # Node stays on 22 until we choose to move.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: docker
     directory: /infra
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
     commit-message: { prefix: chore, include: scope }
+    ignore:
+      # Node stays on 22 until we choose to move.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: docker-compose
     directory: /infra
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
     commit-message: { prefix: chore, include: scope }
+    ignore:
+      # Matches the MongoDB version of the Atlas cluster.
+      - dependency-name: mongo
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
 
   - package-ecosystem: github-actions
     directory: /
