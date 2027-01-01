@@ -36,6 +36,11 @@ Scenario: Too many wrong codes
   Then the code stops working and a new one is emailed
   And an email gets at most 5 codes an hour
 
+Scenario: Waiting before asking for another code
+  Given Layla was emailed a code less than a minute ago
+  When she looks at the "Resend code" button
+  Then it can't be used yet, and counts down to when it can
+
 Scenario: A stranger can't slip their password into her account
   Given Layla has signed up and been emailed a 6-digit code
   And someone else signed up with her email since
@@ -79,6 +84,11 @@ Scenario: Staying signed in
   Given Layla signed in months ago and didn't sign out
   When she opens the app
   Then she is still signed in
+
+Scenario: Signing in on a shared computer
+  Given Layla unticked "Keep me signed in" when she signed in
+  When she closes the browser, or stays away for a day
+  Then she has to sign in again
 
 Scenario: Signing out ends the session
   Given Layla is signed in on her phone

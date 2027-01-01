@@ -2,13 +2,16 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { confirmEmail, signUp, type ConfirmationResult, type SignUp } from './accounts';
 import { API_URL } from './api-url';
+import { useCountdown } from './countdown';
 
 export const CODE_LENGTH = 6;
+/** Time for the email to arrive before asking again. Identity limits codes per hour as well. */
+const RESEND_WAIT_SECONDS = 60;
 
 const MISTAKES: Record<Exclude<ConfirmationResult, 'confirmed'>, string> = {
   'code-not-valid': 'That code isn’t right, or has expired. Check your newest email.',
   'new-code-sent': 'Too many wrong attempts, so we’ve emailed you a new code.',
-  'sign-up-replaced': 'Someone else signed up with this email. Send a new code to continue.',
+  'sign-up-replaced': 'Someone else signed up with this email. Resend the code to continue.',
   'too-many-codes': 'Too many codes for this email. Please try again in an hour.',
 };
 
@@ -41,9 +44,12 @@ export function useCodeForm(account: SignUp) {
   const [mistake, setMistake] = useState<string>();
   const [note, setNote] = useState(`We’ve emailed a 6-digit code to ${account.email}.`);
 
+  const resendWait = useCountdown(RESEND_WAIT_SECONDS);
+
   const { confirmation, renewal } = useCodeRequests(account, (answer) => {
     if (answer === 'confirmed') return;
     setCode('');
+    if (answer === 'code-sent' || answer === 'new-code-sent') resendWait.restart();
     setMistake(answer === 'code-sent' ? undefined : MISTAKES[answer]);
     if (answer === 'code-sent') setNote(`We’ve emailed a new code to ${account.email}.`);
   });
@@ -69,7 +75,7 @@ export function useCodeForm(account: SignUp) {
 
   const submit = () => send(code);
 
-  const sendNewCode = () => {
+  const resendCode = () => {
     confirmation.reset();
     renewal.mutate();
   };
@@ -85,6 +91,7 @@ export function useCodeForm(account: SignUp) {
     isUnreachable,
     changeCode,
     submit,
-    sendNewCode,
+    resendCode,
+    resendWaitSeconds: resendWait.secondsLeft,
   };
 }

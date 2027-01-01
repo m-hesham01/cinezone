@@ -1,5 +1,6 @@
 import type { SignUp } from './accounts';
 import { CODE_LENGTH, useCodeForm } from './code-form';
+import { formatSeconds } from './countdown';
 import { Button, ButtonLink } from './ui/button';
 import { CodeField } from './ui/code-field';
 import { Screen } from './ui/screen';
@@ -10,6 +11,8 @@ const TAB_TITLE = 'Confirm your email | CineZone';
 /** The last step of signing up. The password goes along, so nobody has to type it twice. */
 export function EnterCode(account: SignUp) {
   const form = useCodeForm(account);
+  const { resendWaitSeconds } = form;
+  const isWaiting = resendWaitSeconds > 0;
 
   if (form.isConfirmed) {
     return (
@@ -37,7 +40,13 @@ export function EnterCode(account: SignUp) {
         <ErrorMessage>Can’t reach CineZone. Check your connection.</ErrorMessage>
       )}
       <Button label="Confirm email" onPress={form.submit} isBusy={form.isBusy} />
-      <Button label="Send a new code" onPress={form.sendNewCode} isBusy={form.isBusy} isQuiet />
+      <Button
+        label={isWaiting ? `Resend code in ${formatSeconds(resendWaitSeconds)}` : 'Resend code'}
+        onPress={form.resendCode}
+        isBusy={form.isBusy}
+        isDisabled={isWaiting}
+        isQuiet
+      />
     </Screen>
   );
 }

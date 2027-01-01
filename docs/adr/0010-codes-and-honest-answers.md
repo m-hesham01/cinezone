@@ -10,10 +10,11 @@ The first design hid whether an email has an account, confirmed emails with a li
 
 - **Codes, not links.** Signing up emails a 6-digit code, typed into the same screen. It works once, for 10 minutes. After 5 wrong attempts it stops working and a new one is sent.
 - **At most 5 codes an hour for one email,** however they are asked for. This keeps guessing hopeless, at 25 attempts an hour against a million codes, and keeps CineZone from flooding someone's inbox. The limit counts sign-ups too, or starting over would give fresh attempts.
+- **A minute between codes.** The app's "Resend code" button counts down from 60 seconds after every code, so nobody floods their own inbox by tapping it. This is a courtesy and not a control: the hourly limit in Identity is what holds.
 - **The password goes with the code.** The app still has it from the sign-up form, so nobody types it twice. If someone else signed up with the same email in between, the newest code belongs to their password, and confirming it would hand them the account. Identity refuses that, and sending a new code puts it right.
 - **Codes are hashed with argon2id,** like passwords. There are only a million, so a fast hash would be undone in a moment.
 - **Honest answers.** Signing in with an unknown email leads to signing up, and signing up with a known one leads to signing in, with the email filled in. A wrong password says so.
-- **Sessions don't expire.** People stay signed in on a device until they sign out, delete the app or reset their password. Tokens are still swapped on every use, and a stolen one still ends its session.
+- **Sessions don't expire, unless asked to.** Signing in has a "Keep me signed in" box, ticked at first. Ticked, and after signing up, people stay signed in on a device until they sign out, delete the app or reset their password. Tokens are still swapped on every use, and a stolen one still ends its session. Unticked, the session ends after a day without use, or when the browser closes.
 
 Honest answers and lasting sessions follow in their own pull requests.
 

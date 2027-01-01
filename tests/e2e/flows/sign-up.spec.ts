@@ -37,6 +37,7 @@ async function readNewestCode(email: string, count: number): Promise<string> {
 }
 
 test('Layla signs up, asks for a new code, and pastes it', async ({ page }) => {
+  await page.clock.install();
   const email = `layla-${randomUUID()}@example.com`;
   await signUp(page, email, PASSWORD);
   await expect(page.getByText(ENTER_YOUR_CODE)).toBeVisible();
@@ -59,8 +60,12 @@ test('Layla signs up, asks for a new code, and pastes it', async ({ page }) => {
   await page.getByRole('button', { name: 'Confirm email' }).click();
   await expect(page.getByText('Please enter all 6 digits')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Send a new code' }).click();
+  const waiting = page.getByRole('button', { name: /^Resend code in 0:\d\d$/ });
+  await expect(waiting).toBeDisabled();
+  await page.clock.fastForward('01:00');
+  await page.getByRole('button', { name: 'Resend code', exact: true }).click();
   await expect(page.getByText('We’ve emailed a new code')).toBeVisible();
+  await expect(waiting).toBeDisabled();
   const second = await readNewestCode(email, 2);
   test.skip(first === second, 'the two random codes happen to be the same');
 
