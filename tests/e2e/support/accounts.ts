@@ -14,6 +14,9 @@ export const newEmail = () => `layla-${randomUUID()}@example.com`;
 export async function signUp(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/');
   await page.getByRole('link', { name: 'Register instead' }).click();
+  // Both screens can be seen for a moment, and the first one's fields would be found.
+  await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeHidden();
   await emailField(page).fill(email);
   await passwordField(page).fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
