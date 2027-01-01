@@ -2,7 +2,9 @@
 # The web build of the app, with Caddy in front of it and the API.
 FROM golang:1.27-alpine AS caddy
 WORKDIR /src
-COPY infra/caddy ./
+COPY infra/caddy/go.mod infra/caddy/go.sum ./
+RUN go mod download
+COPY infra/caddy/main.go ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /caddy .
 
 FROM node:22-alpine AS build
