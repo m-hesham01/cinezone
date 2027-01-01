@@ -55,3 +55,12 @@ export async function readNewestCode(email: string, count: number): Promise<stri
   const [newest = ''] = await findCodes(email);
   return newest;
 }
+
+/** Signs up in this browser, which stays signed in. */
+export async function createAccount(page: Page): Promise<string> {
+  const email = newEmail();
+  await signUp(page, email, PASSWORD);
+  await page.getByLabel('Code').fill(await readNewestCode(email, 1));
+  await expect(page.getByText('You’re signed in')).toBeVisible();
+  return email;
+}

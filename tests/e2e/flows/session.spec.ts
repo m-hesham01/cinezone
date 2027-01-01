@@ -1,26 +1,10 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import {
-  emailField,
-  newEmail,
-  PASSWORD,
-  readNewestCode,
-  signIn,
-  signOut,
-  signUp,
-} from '../support/accounts.ts';
+import { expect, test, type BrowserContext } from '@playwright/test';
+import { createAccount, emailField, PASSWORD, signIn, signOut } from '../support/accounts.ts';
 
 const SIGNED_IN = 'You’re signed in';
 const SECONDS_PER_DAY = 86_400;
 /** What Playwright gives for a cookie that the browser forgets when it is closed. */
 const UNTIL_CLOSED = -1;
-
-async function createAccount(page: Page): Promise<string> {
-  const email = newEmail();
-  await signUp(page, email, PASSWORD);
-  await page.getByLabel('Code').fill(await readNewestCode(email, 1));
-  await expect(page.getByText(SIGNED_IN)).toBeVisible();
-  return email;
-}
 
 async function findCookieEnd(context: BrowserContext): Promise<number | undefined> {
   const cookies = await context.cookies();

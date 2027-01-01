@@ -1,4 +1,11 @@
-import { findSignInMistakes, findSignUpMistakes, signUp } from '../src/accounts';
+import {
+  findEmailMistakes,
+  findNewPasswordMistake,
+  findSignInMistakes,
+  findSignUpMistakes,
+  requestPasswordReset,
+  signUp,
+} from '../src/accounts';
 
 const API = 'http://gateway.test';
 const fetchMock = jest.spyOn(globalThis, 'fetch');
@@ -60,5 +67,30 @@ it('signing in only needs a real email and any password', () => {
   expect(findSignInMistakes({ email: 'layla', password: '' })).toEqual({
     email: 'Please enter a valid email address',
     password: 'Please enter your password',
+  });
+});
+
+describe('resetting a password', () => {
+  it.each([
+    [202, {}, 'code-sent'],
+    [400, { code: 'NO_ACCOUNT' }, 'no-account'],
+    [429, { code: 'TOO_MANY_CODES' }, 'too-many-codes'],
+  ])('reads a %i answer with %j', async (status, body, result) => {
+    answer(status, body);
+
+    expect(await requestPasswordReset(API, ' layla@example.com')).toBe(result);
+    expect(JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body))).toEqual({
+      email: 'layla@example.com',
+    });
+  });
+
+  it('checks the email and the new password apart from each other', () => {
+    expect(findEmailMistakes({ email: 'layla@example.com' })).toEqual({});
+    expect(findEmailMistakes({ email: 'layla' })).toEqual({
+      email: 'Please enter a valid email address',
+    });
+    expect(findNewPasswordMistake('blue-seats')).toBeUndefined();
+    expect(findNewPasswordMistake('short')).toBe('Use at least 10 characters');
+    expect(findNewPasswordMistake('Qwertyuiop')).toBe('Choose a password that is harder to guess');
   });
 });

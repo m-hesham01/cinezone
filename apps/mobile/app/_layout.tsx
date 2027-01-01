@@ -37,6 +37,7 @@ function Screens() {
       <Stack.Screen name="index" options={{ title: 'CineZone', headerShown: false }} />
       <Stack.Protected guard={!isSignedIn}>
         <Stack.Screen name="sign-up" />
+        <Stack.Screen name="forgot-password" />
       </Stack.Protected>
     </Stack>
   );
