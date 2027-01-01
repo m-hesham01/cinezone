@@ -1,0 +1,27 @@
+{
+  "name": "@cinezone/notification",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "jest --coverage",
+    "test:integration": "jest --coverage --config jest.integration.config.cjs"
+  },
+  "dependencies": {
+    "@cinezone/contracts": "workspace:*",
+    "@cinezone/http": "workspace:*",
+    "@cinezone/messaging": "workspace:*",
+    "express": "^5.3.0",
+    "mongoose": "^9.14.2",
+    "nodemailer": "^11.4.1",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cinezone/testing": "workspace:*",
+    "@types/nodemailer": "^8.0.2"
+  }
+}

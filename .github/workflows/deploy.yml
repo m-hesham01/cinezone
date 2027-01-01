@@ -32,7 +32,7 @@ jobs:
       - name: Publish the images
         run: |
           zstd -dc images.tar.zst | docker load
-          for service in gateway identity web; do
+          for service in gateway identity notification web; do
             image="ghcr.io/m-hesham01/cinezone-$service:$GITHUB_SHA"
             docker tag "cinezone-$service" "$image"
             docker push --quiet "$image" &
@@ -63,7 +63,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @cinezone/acceptance
       - name: Acceptance tests
-        run: pnpm --filter @cinezone/acceptance run acceptance
+        run: pnpm --filter @cinezone/acceptance run acceptance --tags 'not @inbox'
         env:
           API_URL: https://${{ vars.SITE_HOST }}
           WEB_URL: https://${{ vars.SITE_HOST }}

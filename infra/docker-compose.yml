@@ -32,9 +32,11 @@ services:
     environment:
       PORT: 4000
       IDENTITY_URL: http://identity:4001
+      NOTIFICATION_URL: http://notification:4004
     ports: ['127.0.0.1:4000:4000']
     depends_on:
       identity: { condition: service_healthy }
+      notification: { condition: service_healthy }
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4000/api/v1/health']
       interval: 5s
@@ -63,6 +65,44 @@ services:
       timeout: 3s
       retries: 10
     mem_limit: 256m
+
+  notification:
+    image: cinezone-notification
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      args: { SERVICE: notification, UPDATES_FROM: '${UPDATES_FROM:-}' }
+    init: true
+    environment:
+      PORT: 4004
+      MONGO_URL: mongodb://mongo:27017/notification?replicaSet=rs0
+      KAFKA_BROKERS: kafka:29092
+      SMTP_HOST: mailpit
+    depends_on:
+      mongo: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4004/health']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 256m
+
+  # The test inbox: it catches every email, and nothing reaches a real one. http://localhost:8025
+  # On a server this port also only answers the server itself.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_MAX_AGE: 1d
+      MP_DISABLE_VERSION_CHECK: 'true'
+    ports: ['127.0.0.1:8025:8025', '127.0.0.1:1025:1025']
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 128m
 
   # A single-node replica set, because transactions need one. The health check starts it.
   mongo:

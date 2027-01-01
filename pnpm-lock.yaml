@@ -400,6 +400,40 @@ importers:
         specifier: workspace:*
         version: link:../../packages/testing
 
+  services/notification:
+    dependencies:
+      '@cinezone/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@cinezone/http':
+        specifier: workspace:*
+        version: link:../../packages/http
+      '@cinezone/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
+      express:
+        specifier: ^5.3.0
+        version: 5.3.0(supports-color@11.0.0)
+      mongoose:
+        specifier: ^9.14.2
+        version: 9.14.2
+      nodemailer:
+        specifier: ^11.4.1
+        version: 11.4.1
+      pino:
+        specifier: ^10.4.0
+        version: 10.4.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@cinezone/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@types/nodemailer':
+        specifier: ^8.0.2
+        version: 8.0.2
+
   tests/acceptance:
     devDependencies:
       '@cucumber/cucumber':
@@ -2285,6 +2319,9 @@ packages:
 
   '@types/node@22.20.8':
     resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
+
+  '@types/nodemailer@8.0.2':
+    resolution: {integrity: sha512-c7M5ox8p0nEOfbJ2E9Qcmt8/QCu/VzsiAhzBiZbvky2PhKZDHpKB3sQHBM5MEZNkCfBOaS6S9//AGPRTNB7IaA==}
 
   '@types/normalize-package-data@2.4.4':
     resolution: {integrity: sha512-37i+OaWTh9qeK4LSHPsyRC7NahnGotNuZvjLSgcPzblpHB3rrCJxAOgI5gCdKm7coonsaX1Of0ILiTcnZjbfxA==}
@@ -4545,6 +4582,10 @@ packages:
   node-releases@2.0.71:
     resolution: {integrity: sha512-cStaBkGexA4a3nKGgUOEwSMTmRkRtj6KQGFAPpa/erYWTA72Hkc63mAP1pAC+TA96cdXdGbX5mKDojzdqRR1Kg==}
     engines: {node: '>=18'}
+
+  nodemailer@11.4.1:
+    resolution: {integrity: sha512-Vfj6SpGMgdMBoWm9YD3Z90aNNc8Aln5fUYFeaBebKzcAsgTJ1oBqqW/QqtQOHVbBlyMkl+6W/1ms2B7tz7K+zg==}
+    engines: {node: '>=20.0.0'}
 
   nopt@8.1.0:
     resolution: {integrity: sha512-ieGu42u/Qsa4TFktmaKEwM6MQH0pOWnaB3htzh0JRtx84+Mebc0cbZYN5bC+6WTZ4+77xrL9Pn5m7CV6VIkV7A==}
@@ -7937,6 +7978,10 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
+  '@types/nodemailer@8.0.2':
+    dependencies:
+      '@types/node': 22.20.8
+
   '@types/normalize-package-data@2.4.4': {}
 
   '@types/qs@6.15.1': {}
@@ -10621,6 +10666,8 @@ snapshots:
   node-int64@0.4.0: {}
 
   node-releases@2.0.71: {}
+
+  nodemailer@11.4.1: {}
 
   nopt@8.1.0:
     dependencies:
