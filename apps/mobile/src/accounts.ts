@@ -39,6 +39,20 @@ export const findSignUpMistakes = (input: Credentials) => findMistakes(signUpSch
 /** An old password may break today's rules, so this only checks that there is one. */
 export const findSignInMistakes = (input: Credentials) => findMistakes(signInSchema, input);
 
+/** For a screen that only asks for the email. */
+export function findEmailMistakes({ email }: Pick<Credentials, 'email'>): Mistakes {
+  const { error } = signUpSchema.shape.email.safeParse(email);
+  const mistakes = error ? { email: error.issues[0]?.message } : {};
+  return mistakes;
+}
+
+/** For a screen that only asks for a new password. */
+export function findNewPasswordMistake(password: string): string | undefined {
+  const { error } = signUpSchema.shape.password.safeParse(password);
+  const mistake = error?.issues[0]?.message;
+  return mistake;
+}
+
 const SIGN_UP_REFUSALS = {
   EMAIL_TAKEN: 'email-taken',
   TOO_MANY_CODES: 'too-many-codes',
@@ -49,6 +63,19 @@ export async function signUp(apiUrl: string, input: Credentials) {
   const body = signUpSchema.parse(input);
   const url = `${apiUrl}/api/v1/auth/register`;
   const { refusal } = await send({ url, body, refusals: SIGN_UP_REFUSALS });
+  const result = refusal ?? 'code-sent';
+  return result;
+}
+
+const RESET_REFUSALS = {
+  NO_ACCOUNT: 'no-account',
+  TOO_MANY_CODES: 'too-many-codes',
+} as const;
+
+export async function requestPasswordReset(apiUrl: string, email: string) {
+  const body = { email: signUpSchema.shape.email.parse(email) };
+  const url = `${apiUrl}/api/v1/auth/password-reset`;
+  const { refusal } = await send({ url, body, refusals: RESET_REFUSALS });
   const result = refusal ?? 'code-sent';
   return result;
 }

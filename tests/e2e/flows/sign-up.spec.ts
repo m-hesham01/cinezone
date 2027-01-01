@@ -144,3 +144,18 @@ test('the eye shows and hides the password', async ({ page }) => {
   await page.getByRole('button', { name: 'Hide password' }).click();
   await expect(password).toHaveAttribute('type', 'password');
 });
+
+test('the outline goes around the whole password box, eye included', async ({ page }) => {
+  await page.goto('/sign-up');
+  const field = page.getByLabel('Password', { exact: true });
+  const box = field.locator('..');
+  await expect(box).not.toHaveCSS('outline-style', 'solid');
+
+  await field.focus();
+  await expect(box).toHaveCSS('outline-style', 'solid');
+  await expect(field).toHaveCSS('outline-style', 'none');
+  await expect(box.getByRole('button', { name: 'Show password' })).toBeVisible();
+
+  await field.blur();
+  await expect(box).not.toHaveCSS('outline-style', 'solid');
+});

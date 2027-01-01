@@ -36,6 +36,12 @@ const CODE_REFUSALS = {
   TOO_MANY_CODES: 'too-many-codes',
 } as const;
 
+const RESET_REFUSALS = {
+  CODE_NOT_VALID: 'code-not-valid',
+  NEW_CODE_SENT: 'new-code-sent',
+  TOO_MANY_CODES: 'too-many-codes',
+} as const;
+
 const REFRESH_REFUSALS = { SESSION_ENDED: 'signed-out' } as const;
 
 /** Starts, continues and ends the session on this device. */
@@ -60,6 +66,14 @@ export class Sessions {
   async confirmEmail(input: Credentials & SessionChoice & { code: string }) {
     const body = { ...input, refreshTokenIn: this.refreshTokenIn };
     const refusal = await this.start('confirm-email', body, CODE_REFUSALS);
+    const result = refusal ?? 'signed-in';
+    return result;
+  }
+
+  /** Ends every session of this account, and starts a new one here. */
+  async resetPassword(input: Credentials & { code: string }) {
+    const body = { ...input, refreshTokenIn: this.refreshTokenIn };
+    const refusal = await this.start('password-reset/confirm', body, RESET_REFUSALS);
     const result = refusal ?? 'signed-in';
     return result;
   }

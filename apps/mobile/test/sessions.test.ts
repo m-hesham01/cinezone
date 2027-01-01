@@ -81,6 +81,29 @@ describe('confirming an email', () => {
   });
 });
 
+describe('resetting a password', () => {
+  const reset = { email: 'layla@example.com', code: '042815', password: 'blue-seats' };
+
+  it('keeps the token of the new session', async () => {
+    const { phone, sessions } = onPhone();
+    answer(200, { refreshToken: 'first' });
+
+    expect(await sessions.resetPassword(reset)).toBe('signed-in');
+    expect(lastSent()).toEqual({ ...reset, refreshTokenIn: 'body' });
+    expect(phone.token).toBe('first');
+  });
+
+  it.each([
+    [400, 'CODE_NOT_VALID', 'code-not-valid'],
+    [400, 'NEW_CODE_SENT', 'new-code-sent'],
+    [429, 'TOO_MANY_CODES', 'too-many-codes'],
+  ])('reads a %i answer with %s', async (status, code, result) => {
+    answer(status, { code });
+
+    expect(await inBrowser().resetPassword(reset)).toBe(result);
+  });
+});
+
 describe('picking up the session', () => {
   it('swaps the token of a phone for the next one', async () => {
     const { phone, sessions } = onPhone('first');

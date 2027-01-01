@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { EnterCode } from '../src/enter-code';
 import { useEntry } from '../src/entry';
@@ -44,11 +44,18 @@ function SignInFields({ form }: { form: Form }) {
         autoComplete="current-password"
         onSubmitEditing={form.submit}
       />
-      <Checkbox
-        label="Keep me signed in"
-        isChecked={form.keepSignedIn}
-        onChange={form.setKeepSignedIn}
-      />
+      <View style={styles.options}>
+        <Checkbox
+          label="Keep me signed in"
+          isChecked={form.keepSignedIn}
+          onChange={form.setKeepSignedIn}
+        />
+        <TextLink
+          label="Forgot password?"
+          href="/forgot-password"
+          onPress={() => setRedirect(undefined)}
+        />
+      </View>
       {trouble !== undefined && <ErrorMessage>{trouble}</ErrorMessage>}
       <Button label="Sign in" onPress={form.submit} isBusy={form.isPending} />
       <TextLink
@@ -92,4 +99,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   logo: { marginBottom: spacing.medium },
   fields: { gap: spacing.medium },
+  // On a narrow phone, or with large text, the link goes below.
+  options: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
 });
