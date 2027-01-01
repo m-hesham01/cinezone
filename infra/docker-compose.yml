@@ -51,6 +51,10 @@ services:
     init: true
     environment:
       PORT: 4001
+      MONGO_URL: mongodb://mongo:27017/identity?replicaSet=rs0
+      APP_URL: http://localhost:8080
+    depends_on:
+      mongo: { condition: service_healthy }
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4001/health']
       interval: 5s
