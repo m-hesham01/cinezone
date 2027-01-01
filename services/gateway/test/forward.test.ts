@@ -23,7 +23,12 @@ function createGateway() {
 beforeAll(async () => {
   identity = createServer(async (req, res) => {
     received = { method: req.method, url: req.url, headers: req.headers, body: await text(req) };
-    res.writeHead(400, { 'Content-Type': 'application/problem+json' }).end(problem);
+    const headers = {
+      'Content-Type': 'application/problem+json',
+      'Set-Cookie': 'refresh_token=secret; HttpOnly',
+      'X-Internal': 'identity-1',
+    };
+    res.writeHead(400, headers).end(problem);
   });
   await new Promise<void>((resolve) => identity.listen(0, '127.0.0.1', resolve));
 });
@@ -44,6 +49,8 @@ describe('forwarding to a service', () => {
     expect(response.status).toBe(400);
     expect(response.type).toBe('application/problem+json');
     expect(response.text).toBe(problem);
+    expect(response.headers['set-cookie']).toEqual(['refresh_token=secret; HttpOnly']);
+    expect(response.headers).not.toHaveProperty('x-internal');
   });
 
   it('answers a generic error when the service is down', async () => {

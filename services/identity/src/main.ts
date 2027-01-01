@@ -1,4 +1,5 @@
-import { AccountEmailRequested, UserRegistered } from '@cinezone/contracts';
+import { randomUUID } from 'node:crypto';
+import { AccountEmailRequested, AuditRecorded, UserRegistered } from '@cinezone/contracts';
 import { startServer } from '@cinezone/http';
 import {
   createTopics,
@@ -10,9 +11,12 @@ import mongoose, { type Connection } from 'mongoose';
 import { pino } from 'pino';
 import { ConfirmEmail } from './application/confirm-email';
 import { RegisterUser } from './application/register-user';
+import { SignIn } from './application/sign-in';
 import { loadConfig, type Config } from './config';
 import { createApp } from './http/app';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher';
+import { createTemporaryKey, JwtSigner, readSigningKey } from './infrastructure/jwt-signer';
+import { MongoSessionStore } from './infrastructure/mongo-session-store';
 import { MongoUserStore } from './infrastructure/mongo-user-store';
 
 const logger = pino({ name: 'identity' });
@@ -23,17 +27,27 @@ async function start(config: Config): Promise<void> {
   await users.prepare();
   const stopPublishing = await startPublishing(config, connection);
 
-  const registerUser = new RegisterUser(users, new Argon2PasswordHasher(), {
+  const passwords = new Argon2PasswordHasher();
+  const registerUser = new RegisterUser(users, passwords, {
     appUrl: config.APP_URL,
     confirmationHours: config.CONFIRMATION_LINK_HOURS,
   });
   const confirmEmail = new ConfirmEmail(users);
+  const signIn = await createSignIn(config, { connection, users, passwords });
   const database = connection.getClient().db();
   const health = {
     check: () => database.command({ ping: 1 }),
     timeoutMs: config.HEALTH_TIMEOUT_MS,
   };
-  const app = createApp({ logger, health, registerUser, confirmEmail });
+  const app = createApp({
+    logger,
+    health,
+    registerUser,
+    confirmEmail,
+    signIn,
+    accessTokenSeconds: config.ACCESS_TOKEN_SECONDS,
+    refreshTokenDays: config.REFRESH_TOKEN_DAYS,
+  });
   const close = async () => {
     await stopPublishing();
     await connection.close();
@@ -41,9 +55,31 @@ async function start(config: Config): Promise<void> {
   startServer({ app, port: config.PORT, logger, close });
 }
 
+interface SignInParts {
+  connection: Connection;
+  users: MongoUserStore;
+  passwords: Argon2PasswordHasher;
+}
+
+async function createSignIn(config: Config, { connection, users, passwords }: SignInParts) {
+  const sessions = new MongoSessionStore(connection);
+  await sessions.prepare();
+  if (!config.ACCESS_TOKEN_KEY) logger.warn('no ACCESS_TOKEN_KEY, using a temporary one');
+  const key = config.ACCESS_TOKEN_KEY
+    ? readSigningKey(config.ACCESS_TOKEN_KEY)
+    : createTemporaryKey();
+  const accessTokens = new JwtSigner(key, config.ACCESS_TOKEN_SECONDS);
+  const decoyHash = await passwords.hash(randomUUID());
+  const signIn = new SignIn(
+    { accounts: users, passwords, accessTokens, sessions },
+    { refreshTokenDays: config.REFRESH_TOKEN_DAYS, decoyHash },
+  );
+  return signIn;
+}
+
 /** Sends what the outbox holds to Kafka. Returns how to stop it. */
 async function startPublishing(config: Config, connection: Connection) {
-  await createTopics(config.KAFKA_BROKERS, [UserRegistered, AccountEmailRequested]);
+  await createTopics(config.KAFKA_BROKERS, [UserRegistered, AccountEmailRequested, AuditRecorded]);
   const publisher = new KafkaEventPublisher({
     brokers: config.KAFKA_BROKERS,
     clientId: 'identity',

@@ -3,6 +3,7 @@ import { Outbox, type OutboxDocument } from '@cinezone/messaging';
 import { Schema, type Connection, type Model } from 'mongoose';
 import type { ConfirmationStore } from '../application/confirm-email';
 import type { UserStore } from '../application/register-user';
+import type { AccountFinder } from '../application/sign-in';
 import type { User } from '../domain/user';
 
 type UserDocument = Omit<User, 'id'> & { _id: string };
@@ -29,7 +30,7 @@ const IS_UNCLAIMED = {
   ],
 };
 
-export class MongoUserStore implements UserStore, ConfirmationStore {
+export class MongoUserStore implements UserStore, ConfirmationStore, AccountFinder {
   private readonly users: Model<UserDocument>;
   private readonly outbox: Outbox;
 
@@ -71,6 +72,14 @@ export class MongoUserStore implements UserStore, ConfirmationStore {
       const { _id, ...account } = saved as unknown as UserDocument;
       await this.outbox.add(eventsFor({ id: _id, ...account }), session);
     });
+  }
+
+  async findByEmail(email: string): Promise<User | null> {
+    const document = await this.users.findOne({ email }).lean();
+    if (!document) return null;
+
+    const { _id, ...account } = document;
+    return { id: _id, ...account };
   }
 
   async confirmEmail(tokenHash: string, now: Date): Promise<boolean> {

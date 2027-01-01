@@ -129,6 +129,7 @@ exports[`contracts keeps the published format of AccountEmailRequested 1`] = `
 
 exports[`contracts keeps the published format of AuditRecorded 1`] = `
 {
+  "retentionHours": 2160,
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,

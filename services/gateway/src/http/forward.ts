@@ -7,6 +7,6 @@ export function forwardTo(service: ServiceClient, path: string): RequestHandler 
     const requestId: string = res.locals.requestId;
     const body = req.body ?? {};
     const answer = await service.send({ method: req.method, path, body, requestId });
-    res.status(answer.status).type(answer.contentType).send(answer.body);
+    res.status(answer.status).set(answer.headers).send(answer.body);
   };
 }

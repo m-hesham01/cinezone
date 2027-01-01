@@ -3,11 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { ConfirmEmail } from '../application/confirm-email';
 import type { RegisterUser } from '../application/register-user';
-
-const MAX_EMAIL_LENGTH = 254;
-const MIN_PASSWORD_LENGTH = 10;
-/** Keeps a huge password from tying up the server while it is hashed. */
-const MAX_PASSWORD_LENGTH = 128;
+import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './limits';
 
 const MAX_TOKEN_LENGTH = 128;
 

@@ -38,6 +38,10 @@ chmod 640 "$env_file"
 sed -i '/^SITE_HOST=/d' "$env_file"
 sed -i -e '$a\' "$env_file"  # Ends the last line, if it isn't yet.
 echo "SITE_HOST=$site_host" >> "$env_file"
+# Signs access tokens. Made once, here, and never shown or copied anywhere else.
+if ! grep -q '^ACCESS_TOKEN_KEY=' "$env_file"; then
+  echo "ACCESS_TOKEN_KEY=$(openssl genpkey -algorithm ed25519 -outform DER | base64 -w0)" >> "$env_file"
+fi
 
 sudo -u deploy git -C /srv/cinezone/staging fetch --quiet origin main
 sudo -u deploy git -C /srv/cinezone/staging show origin/main:infra/server/deploy.sh > /usr/local/bin/cinezone-deploy

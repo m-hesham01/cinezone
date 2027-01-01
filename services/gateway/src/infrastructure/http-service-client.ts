@@ -1,5 +1,8 @@
 import type { ServiceAnswer, ServiceCall, ServiceClient } from '../application/service-client';
 
+/** Everything else a service sends stays behind the gateway. */
+const PASSED_ON = ['content-type', 'cache-control', 'set-cookie'];
+
 export class HttpServiceClient implements ServiceClient {
   constructor(
     private readonly baseUrl: string,
@@ -14,8 +17,9 @@ export class HttpServiceClient implements ServiceClient {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
-    const contentType = response.headers.get('content-type') ?? 'application/json';
-    const answer = { status: response.status, contentType, body: await response.text() };
+    const passedOn = [...response.headers].filter(([name]) => PASSED_ON.includes(name));
+    const headers = Object.fromEntries(passedOn);
+    const answer = { status: response.status, headers, body: await response.text() };
     return answer;
   }
 }

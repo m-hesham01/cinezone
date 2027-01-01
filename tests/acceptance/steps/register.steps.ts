@@ -1,17 +1,14 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { Given, Then, When } from '@cucumber/cucumber';
-
-const API_URL = process.env.API_URL ?? 'http://localhost:4000';
-const VALID_PASSWORD = 'popcorn-and-trailers';
-/** Far above network noise, far below the time it takes to hash a password twice. */
-const SAME_TIME_MS = 500;
-
-interface Answer {
-  status: number;
-  body: { message?: string; code?: string; title?: string; instance?: string };
-  durationMs: number;
-}
+import {
+  newEmail,
+  openLink,
+  register,
+  SAME_TIME_MS,
+  VALID_PASSWORD,
+  type Answer,
+} from '../support/api.ts';
+import { EMAIL_WAIT_MS, INBOX_STEP, readToken, waitForEmail } from '../support/inbox.ts';
 
 interface RegisterWorld {
   email: string;
@@ -20,27 +17,12 @@ interface RegisterWorld {
   token: string;
 }
 
-async function post(path: string, input: object): Promise<Answer> {
-  const startedAt = performance.now();
-  const response = await fetch(`${API_URL}/api/v1/auth/${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-  const body = (await response.json()) as Answer['body'];
-  const durationMs = performance.now() - startedAt;
-  return { status: response.status, body, durationMs };
-}
-
-const register = (email: string, password: string) => post('register', { email, password });
-const openLink = (token: string) => post('confirm-email', { token });
-
 Given('no account exists for Layla', function (this: RegisterWorld) {
-  this.email = `layla-${randomUUID()}@example.com`;
+  this.email = newEmail();
 });
 
 Given('an account exists for Layla', async function (this: RegisterWorld) {
-  this.email = `layla-${randomUUID()}@example.com`;
+  this.email = newEmail();
   this.firstAnswer = await register(this.email, VALID_PASSWORD);
 });
 
@@ -80,28 +62,6 @@ Then('the answer is a generic 400', function (this: RegisterWorld) {
   assert.equal(this.answer.body.code, 'INVALID_REQUEST');
 });
 
-const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
-const EMAIL_WAIT_MS = 15_000;
-
-/** Emails arrive a moment after the answer, so this keeps looking for a while. */
-async function waitForEmail(to: string, subject: string, position = 1): Promise<string> {
-  const query = new URLSearchParams({ query: `to:"${to}" subject:"${subject}"` });
-  const deadline = Date.now() + EMAIL_WAIT_MS;
-  while (Date.now() < deadline) {
-    const search = await fetch(`${MAILPIT_URL}/api/v1/search?${query}`);
-    const { messages } = (await search.json()) as { messages: { ID: string }[] };
-    // The newest comes first, so this is the email that arrived in that position.
-    const email = messages.at(-position);
-    if (email) {
-      const response = await fetch(`${MAILPIT_URL}/api/v1/message/${email.ID}`);
-      const { Text: text } = (await response.json()) as { Text: string };
-      return text;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error(`No email "${subject}" arrived`);
-}
-
 Then(
   'a confirmation link reaches her inbox',
   { timeout: EMAIL_WAIT_MS + 5000 },
@@ -120,17 +80,8 @@ Then(
   },
 );
 
-const INBOX_STEP = { timeout: 2 * EMAIL_WAIT_MS + 5000 };
-
-async function readToken(email: string, position = 1): Promise<string> {
-  const text = await waitForEmail(email, 'Confirm your email', position);
-  const token = /\/confirm-email#([\w-]+)/.exec(text)?.[1];
-  assert.ok(token, 'the email has no confirmation link');
-  return token;
-}
-
 async function signUp(world: RegisterWorld): Promise<void> {
-  world.email = `layla-${randomUUID()}@example.com`;
+  world.email = newEmail();
   await register(world.email, VALID_PASSWORD);
   world.token = await readToken(world.email);
 }
