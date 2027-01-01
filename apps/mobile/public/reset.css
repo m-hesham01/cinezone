@@ -1,0 +1,16 @@
+/* Lets the app fill the screen and scroll by itself. */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
+#root {
+  display: flex;
+  flex: 1;
+  height: 100%;
+}

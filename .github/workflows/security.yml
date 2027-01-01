@@ -42,6 +42,9 @@ jobs:
         uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
+          # go-jose v3, which has no fixed version. Caddy only uses it in its private certificate
+          # authority, which we leave off. Remove this once Caddy no longer needs it.
+          allow-ghsas: GHSA-mgcc-cww5-fp2q
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm audit --audit-level high
 
@@ -67,7 +70,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: docker compose -f infra/docker-compose.yml build gateway identity
+      - run: docker compose -f infra/docker-compose.yml build gateway identity web
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: cinezone-gateway
@@ -77,6 +80,12 @@ jobs:
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: cinezone-identity
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: cinezone-web
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
