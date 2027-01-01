@@ -45,15 +45,18 @@ describe('Dispatcher', () => {
 });
 
 describe('EmailChannel', () => {
-  it('sends the code as text and as safe HTML', async () => {
+  it.each([
+    ['confirm-email', 'Your CineZone code'],
+    ['reset-password', 'Reset your CineZone password'],
+  ] as const)('sends the code to %s as text and as safe HTML', async (kind, subject) => {
     const send = jest.fn();
     const code = '<042815>';
-    await new EmailChannel({ send }).send(recipient, { kind: 'confirm-email', code });
+    await new EmailChannel({ send }).send(recipient, { kind, code });
 
     const email = send.mock.calls[0][0];
     expect(email).toMatchObject({
       to: recipient.email,
-      subject: 'Your CineZone code',
+      subject,
     });
     expect(email.text).toContain(code);
     expect(email.html).toContain('<p>&lt;042815&gt;</p>');

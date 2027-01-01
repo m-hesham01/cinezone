@@ -4,13 +4,11 @@ import { z } from 'zod';
 import type { RefreshSession } from '../application/refresh-session';
 import type { SignIn, SignInRefusal } from '../application/sign-in';
 import type { SignOut } from '../application/sign-out';
-import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MAX_TOKEN_LENGTH } from './limits';
-import { tooManyCodes } from './problems';
+import { email } from './fields';
+import { MAX_PASSWORD_LENGTH, MAX_TOKEN_LENGTH } from './limits';
+import { noAccount, tooManyCodes } from './problems';
 import { clearRefreshCookie, readRefreshCookie } from './refresh-cookie';
 import { keepSignedIn, refreshTokenIn, sendTokens, tokens, type TokenLifetimes } from './tokens';
-
-const noAccount = () =>
-  new HttpProblem(400, 'NO_ACCOUNT', 'There is no account with this email yet. Sign up first.');
 
 const wrongPassword = () => new HttpProblem(400, 'WRONG_PASSWORD', 'Invalid email or password');
 
@@ -39,7 +37,7 @@ const login = defineRoute({
   group: 'Accounts',
   summary: 'Sign in',
   body: {
-    email: z.email().max(MAX_EMAIL_LENGTH).meta({ example: 'layla@example.com' }),
+    email,
     password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
     refreshTokenIn,
     keepSignedIn,

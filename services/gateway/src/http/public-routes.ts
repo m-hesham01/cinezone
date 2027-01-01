@@ -31,6 +31,8 @@ export interface ForwardedRoute {
 export const FORWARDED_ROUTES: readonly ForwardedRoute[] = [
   { service: 'identity', method: 'post', path: '/auth/register' },
   { service: 'identity', method: 'post', path: '/auth/confirm-email' },
+  { service: 'identity', method: 'post', path: '/auth/password-reset' },
+  { service: 'identity', method: 'post', path: '/auth/password-reset/confirm' },
   { service: 'identity', method: 'post', path: '/auth/login' },
   { service: 'identity', method: 'post', path: '/auth/refresh', needsCookie: true },
   { service: 'identity', method: 'post', path: '/auth/logout', needsCookie: true },

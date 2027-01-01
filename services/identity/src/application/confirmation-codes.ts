@@ -1,6 +1,6 @@
 import { AccountEmailRequested, createEvent, type OutgoingEvent } from '@cinezone/contracts';
 import { createCode } from '../domain/confirmation-code';
-import type { EmailConfirmation, User } from '../domain/user';
+import type { EmailedCode, User } from '../domain/user';
 
 const MS_PER_MINUTE = 60_000;
 
@@ -20,7 +20,7 @@ interface CodeSettings {
 
 interface IssuedCode {
   code: string;
-  confirmation: EmailConfirmation;
+  saved: EmailedCode;
 }
 
 /** The only place that makes codes, so nothing gets around the limit. */
@@ -38,20 +38,26 @@ export class ConfirmationCodes {
     if (!isAllowed) return null;
 
     const code = createCode();
-    const confirmation = {
+    const saved = {
       // There are only a million codes, so a fast hash would be undone in a moment.
       codeHash: await this.hasher.hash(code),
       attemptsLeft: this.settings.attempts,
       expiresAt: new Date(now.getTime() + this.settings.validMinutes * MS_PER_MINUTE),
     };
-    return { code, confirmation };
+    return { code, saved };
   }
 }
 
 type Owner = Pick<User, 'id' | 'email'>;
 
-export function codeEmail({ id, email }: Owner, code: string, correlationId: string) {
-  const data = { kind: 'confirm-email', userId: id, to: email, code } as const;
+interface CodeEmail {
+  kind: 'confirm-email' | 'reset-password';
+  code: string;
+  correlationId: string;
+}
+
+export function codeEmail({ id, email }: Owner, { kind, code, correlationId }: CodeEmail) {
+  const data = { kind, userId: id, to: email, code };
   const event = createEvent(AccountEmailRequested, { producer: 'identity', correlationId, data });
   const outgoing: OutgoingEvent = { topic: AccountEmailRequested.topic, key: id, event };
   return outgoing;

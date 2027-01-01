@@ -22,6 +22,15 @@ function wordingFor(notification: Notification): Wording {
           'It works once, for 10 minutes. Don’t share it with anyone. If you did not sign up, ignore this email.',
         ],
       };
+    case 'reset-password':
+      return {
+        subject: 'Reset your CineZone password',
+        paragraphs: [
+          'Enter this code in the app to choose a new password:',
+          notification.code,
+          'It works once, for 10 minutes. Don’t share it with anyone. If you did not ask for it, ignore this email and your password stays the same.',
+        ],
+      };
   }
 }
 

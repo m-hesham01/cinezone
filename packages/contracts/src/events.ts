@@ -46,6 +46,12 @@ export const AccountEmailRequested = defineEvent({
       to: z.email(),
       code: z.string(),
     }),
+    z.object({
+      kind: z.literal('reset-password'),
+      userId: z.uuid(),
+      to: z.email(),
+      code: z.string(),
+    }),
   ]),
 });
 

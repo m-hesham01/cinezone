@@ -167,20 +167,32 @@ Scenario: The new email is taken
   And nothing changes
 ```
 
-**US-30 Reset a forgotten password.** As a user, I want to reset my password by email so that forgetting it doesn’t cost me my account. (Should)
+**US-30 Reset a forgotten password.** As a user, I want to reset my password by email so that forgetting it doesn’t cost me my account. The sign-in screen has a “Forgot password?” link to a screen of its own.
 
 ```gherkin
-Scenario: Asking for a reset reveals nothing
-  When someone asks to reset the password for an email, whether or not it has an account
-  Then they see the same "If that email has an account, we've sent a link" message, in about the same time
-  And only a real account gets an email
+Scenario: Asking for a code
+  Given Layla typed her email on the sign-in screen
+  When she follows "Forgot password?"
+  Then a new screen asks for the email, with hers filled in to confirm or change
+  And sending it emails her a 6-digit code
 
-Scenario: The reset link works once
-  Given Layla has an unused reset link that hasn't expired
-  When she sets a new valid password with it
-  Then she can sign in with the new password only
-  And every session she had is revoked
-  And the link no longer works
+Scenario: Choosing a new password
+  Given Layla has been emailed a code
+  When she enters it with a new password
+  Then she is signed in
+  And only the new password works
+  And every session she had is over
+  And the code no longer works
+
+Scenario: Guessing the code
+  Given Layla has been emailed a code
+  When someone enters a wrong code 5 times
+  Then that code stops working and she is emailed a new one
+  And her password stays the same
+
+Scenario: Resetting for an email that has no account
+  When someone asks for a code for an email that has no account
+  Then they are taken to register, with the email filled in
 ```
 
 **US-03 Roles and permissions.** As the product owner, I want three fixed roles (moviegoer, usher, admin) mapped to permissions and checked at every layer, so that one missed check never exposes anything. The map and the layers are set out under Security.

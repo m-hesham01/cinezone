@@ -1,6 +1,7 @@
 export type Role = 'moviegoer' | 'admin' | 'usher';
 
-export interface EmailConfirmation {
+/** A code that was emailed and not entered yet. */
+export interface EmailedCode {
   /** Only the hash is kept, so a leaked database holds no working codes. */
   codeHash: string;
   attemptsLeft: number;
@@ -13,7 +14,7 @@ export interface User {
   passwordHash: string;
   role: Role;
   /** The code waiting to be entered, or null once the email is confirmed. */
-  emailConfirmation: EmailConfirmation | null;
+  emailConfirmation: EmailedCode | null;
   createdAt: Date;
 }
 
