@@ -298,6 +298,12 @@ importers:
         specifier: ~19.3.0
         version: 19.3.4
 
+  packages/contracts:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/http:
     dependencies:
       express:
