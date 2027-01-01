@@ -28,6 +28,7 @@ The repo should read like a team’s repo: every line of code traces back to an 
 - Unit tests cover the new domain logic, with at least 80% line coverage on changed services.
 - Integration tests cover each new endpoint, repository and Kafka producer or consumer.
 - Its acceptance scenarios pass in CI against the full stack.
+- Every new form field checks its type and format in the app and again in the service, with a test for a wrong value in each.
 - The OpenAPI spec and event schemas are updated, and the README if setup changed.
 - It is deployed to staging and checked there by hand once.
 - No new lint warnings, high-severity vulnerabilities or failing image scans, and every new endpoint has a test that callers who may not see it get a 404. The code follows the Engineering principles tab, and the PR’s self-review says which pattern or interface it used and why, or that none was needed.

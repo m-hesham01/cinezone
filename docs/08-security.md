@@ -25,6 +25,11 @@ CineZone follows least-information disclosure and defense in depth: every layer 
 - **Emailed links:** confirmation and reset tokens are random, stored hashed, short-lived and single-use. They are never logged or copied to the Messages screen, and a password reset revokes every session.
 - **Personal details:** only the full name is asked for; phone number, address and date of birth are optional. They stay in Identity, are only shown to their owner, and never go into events or logs.
 - **Input:** strict zod schemas on every body, query and path parameter; request size limits; no raw query building. There’s no SQL in this project; anywhere SQL appears, queries are parameterised.
+- **Form fields:** every field people fill in, admin screens included, checks that its value is the right type and a real one of its kind:
+  - The field refuses characters that can never belong, such as letters in a phone number, and opens the matching keyboard on phones.
+  - Leaving a field with a wrong value shows a short message next to it, such as “Please enter a valid phone number”. It goes away as soon as the value is right, and never appears halfway through typing.
+  - Choices, such as a country or a date, are picked from valid ones where possible.
+  - Nothing is sent while a field is wrong. The service then checks the same format again, because the app can be bypassed. The one exception is easy passwords ([ADR 0007](adr/0007-password-rules-in-the-app.md)).
 - **Output:** imported and user-supplied text is escaped; error bodies hold no stack traces, versions or internal host names.
 - **Headers and CORS:** helmet on every service, a content security policy for the web build, CORS limited to CineZone’s own origins.
 - **Service boundaries:** the gateway strips internal headers sent by clients; each service verifies the token itself and re-checks permission, ownership and cinema scope rather than trusting the gateway; Kafka ACLs per topic are a stretch item.

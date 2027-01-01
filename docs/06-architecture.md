@@ -27,7 +27,7 @@ Each service has its own MongoDB database. Arrows into Kafka publish events, arr
 
 Booking is the core service: it both publishes and consumes. Redis also backs Catalog’s cache and Booking’s seat holds. Ingestion is the only service that reaches outside CineZone.
 
-**Stack:** Node.js 22 and TypeScript, Express, MongoDB with Mongoose (a 2dsphere index for location search), Kafka in KRaft mode, Redis, zod for validation and schemas, argon2id password hashes (@node-rs/argon2), nodemailer for email, pino logs, OpenTelemetry traces. Kafka client: @confluentinc/kafka-javascript, which keeps the KafkaJS-style API while KafkaJS itself is no longer actively maintained. Frontend: Expo with Expo Router, TypeScript, TanStack Query, expo-location for the user’s position, expo-camera for usher scans, Leaflet with OpenStreetMap tiles for the cinema map. The import service reads elCinema’s pages with Cheerio and calls TMDB’s REST API. Local email goes to Mailpit.
+**Stack:** Node.js 22 and TypeScript, Express, MongoDB with Mongoose (a 2dsphere index for location search), Kafka in KRaft mode, Redis, zod for validation and schemas, libphonenumber-js for phone numbers, argon2id password hashes (@node-rs/argon2), nodemailer for email, pino logs, OpenTelemetry traces. Kafka client: @confluentinc/kafka-javascript, which keeps the KafkaJS-style API while KafkaJS itself is no longer actively maintained. Frontend: Expo with Expo Router, TypeScript, TanStack Query, expo-location for the user’s position, expo-camera for usher scans, Leaflet with OpenStreetMap tiles for the cinema map. The import service reads elCinema’s pages with Cheerio and calls TMDB’s REST API. Local email goes to Mailpit.
 
 ### Services and data ownership
 

@@ -86,6 +86,25 @@ Scenario: The profile can wait
   When she skips it
   Then she reaches the home page and can fill it in later
 
+Scenario Outline: A phone number has to be a real one
+  Given Layla is on the profile screen with Egypt as the country
+  When she types "<typed>" as her phone number and leaves the field
+  Then the field holds "<kept>"
+  And she sees "Please enter a valid phone number"
+
+  Examples:
+    | typed | kept |
+    | 123   | 123  |
+    | 12ab3 | 123  |
+
+Scenario: The service checks the phone number too
+  When a profile is sent straight to the API with the phone number "123"
+  Then it is refused with a generic 400 and nothing is saved
+
+Scenario: A date of birth has to be possible
+  When Layla enters a date of birth in the future
+  Then she sees "Please enter a valid date of birth"
+
 Scenario: Editing the profile
   Given Layla has a profile
   When she changes her address
@@ -96,6 +115,8 @@ Scenario: A profile is private
   When she asks for her profile
   Then she gets only her own, and no request can name another user's
 ```
+
+The phone field has a country list with calling codes, starting on Egypt (+20). Each country’s own rules for length and prefixes come from `libphonenumber-js` (MIT, free), used by the app and Identity alike, and numbers are stored in international format, such as +201001234567. This proves a number is possible, not that it is hers.
 
 The phone number is only a contact detail: it isn't verified, and nobody can sign in with it. Personal details stay in Identity's database and never go into events or logs.
 
