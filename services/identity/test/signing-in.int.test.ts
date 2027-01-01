@@ -43,13 +43,19 @@ afterAll(async () => {
   await mongo?.container.stop();
 });
 
-const execute = (password: string, correlationId = randomUUID()) =>
-  signIn.execute({ email: 'layla@example.com', password, correlationId });
+/** Signs Layla in with the right password, unless told otherwise. */
+const signLaylaIn = (input: { password?: string; correlationId?: string } = {}) =>
+  signIn.execute({
+    email: 'layla@example.com',
+    password: PASSWORD,
+    correlationId: randomUUID(),
+    ...input,
+  });
 const tokens = () =>
   mongo.connection.collection<{ _id: string; expiresAt: Date }>('refresh_tokens');
 
 it('gives an access token that the public key proves, and a refresh token it only keeps hashed', async () => {
-  const signedIn = await execute(PASSWORD);
+  const signedIn = await signLaylaIn();
 
   const { payload } = await jwtVerify(signedIn?.accessToken ?? '', createPublicKey(key), {
     issuer: 'cinezone-identity',
@@ -69,8 +75,8 @@ it('gives an access token that the public key proves, and a refresh token it onl
 it('starts no session for a wrong password, or when it cannot be recorded', async () => {
   const before = await tokens().countDocuments();
 
-  expect(await execute('not-her-password')).toBeNull();
-  await expect(execute(PASSWORD, 'not-a-uuid' as never)).rejects.toThrow();
+  expect(await signLaylaIn({ password: 'not-her-password' })).toBeNull();
+  await expect(signLaylaIn({ correlationId: 'not-a-uuid' })).rejects.toThrow();
   expect(await tokens().countDocuments()).toBe(before);
 });
 
