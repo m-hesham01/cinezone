@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import openApi from '../openapi.json';
@@ -51,8 +52,10 @@ export function createDocsRoutes(): Router {
     res.json(openApi);
   });
   for (const file of SWAGGER_UI_FILES) {
+    // Read once, so a flood of visits can't keep the disk busy.
+    const content = readFileSync(path.join(SWAGGER_UI_FOLDER, file));
     routes.get(`/${file}`, (_req, res) => {
-      res.sendFile(file, { root: SWAGGER_UI_FOLDER });
+      res.type(path.extname(file)).send(content);
     });
   }
   return routes;
