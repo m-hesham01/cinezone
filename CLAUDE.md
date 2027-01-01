@@ -73,4 +73,5 @@ Run these from the repo root:
 - `pnpm test`, `pnpm typecheck` and `pnpm build` run through Turborepo. For one service, add a filter, for example `pnpm test --filter=@cinezone/gateway`.
 - `pnpm test:integration` runs the tests that need a real MongoDB and Kafka. Docker must be running; they start their own containers.
 - `pnpm test:acceptance` runs the Cucumber scenarios and `pnpm test:e2e` the Playwright browser tests. Start everything first with `pnpm stack:up`. The browser tests use the app from `pnpm app`, or the built one with `WEB_URL=http://localhost:8080`.
+- `pnpm openapi` updates the API docs after a route changes. The page is at http://localhost:4000/docs.
 - `pnpm lint` and `pnpm format`.

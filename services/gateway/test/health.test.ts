@@ -33,7 +33,7 @@ describe('GET /api/v1/health', () => {
     const probe = new HttpServiceProbe(serviceUrl, TIMEOUT_MS);
     const checkHealth = new CheckHealth([probe]);
     const app = createApp({
-      identity: { send: jest.fn() },
+      services: { identity: { send: jest.fn() } },
       checkHealth,
       logger: { error: jest.fn() },
       webOrigins: [WEB_ORIGIN],

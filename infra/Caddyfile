@@ -1,4 +1,4 @@
-# Serves the web app, and passes /api to the gateway. On a server, SITE_HOST is its public name, and
+# Serves the web app, and passes /api and /docs to the gateway. On a server, SITE_HOST is its public name, and
 # Caddy gets the HTTPS certificate and redirects HTTP by itself. Locally it is just a port.
 {$SITE_HOST} {
 	encode zstd gzip
@@ -10,7 +10,8 @@
 
 	# The gateway sets its own headers. The hash in style-src is that of an empty style block, which
 	# React Native Web adds and then fills through the browser's style API.
-	@web not path /api/*
+	@gateway path /api/* /docs /docs/*
+	@web not path /api/* /docs /docs/*
 	header @web {
 		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 		Cross-Origin-Opener-Policy same-origin
@@ -23,7 +24,7 @@
 		Cache-Control "no-cache, no-store, must-revalidate"
 	}
 
-	handle /api/* {
+	handle @gateway {
 		reverse_proxy gateway:4000
 	}
 

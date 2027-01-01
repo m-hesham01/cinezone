@@ -1,5 +1,13 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
-import { HttpProblem, internalError, invalidRequest, notFound, payloadTooLarge } from './problem';
+import type { z } from 'zod';
+import {
+  HttpProblem,
+  internalError,
+  invalidRequest,
+  notFound,
+  payloadTooLarge,
+  type problemSchema,
+} from './problem';
 
 export interface ErrorLogger {
   error(details: object, message: string): void;
@@ -36,7 +44,7 @@ export function answerErrors(logger: ErrorLogger): ErrorRequestHandler {
       return;
     }
 
-    const body = {
+    const body: z.infer<typeof problemSchema> = {
       type: 'about:blank',
       title: problem.title,
       status: problem.status,

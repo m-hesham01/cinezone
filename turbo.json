@@ -4,6 +4,16 @@
   "tasks": {
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
     "typecheck": { "dependsOn": ["^build"] },
+    "openapi": { "dependsOn": ["^build"], "cache": false },
+    "@cinezone/gateway#openapi": {
+      "dependsOn": ["^build", "@cinezone/identity#openapi"],
+      "cache": false
+    },
+    "@cinezone/gateway#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/services/*/openapi.json"],
+      "outputs": ["coverage/**"]
+    },
     "test": { "dependsOn": ["^build"], "outputs": ["coverage/**"] },
     "test:integration": {
       "dependsOn": ["^build"],

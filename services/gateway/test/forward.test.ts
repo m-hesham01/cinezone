@@ -14,7 +14,7 @@ function createGateway() {
   const { port } = identity.address() as AddressInfo;
   return createApp({
     checkHealth: new CheckHealth([]),
-    identity: new HttpServiceClient(`http://127.0.0.1:${port}`, 1000),
+    services: { identity: new HttpServiceClient(`http://127.0.0.1:${port}`, 1000) },
     logger: { error: jest.fn() },
     webOrigins: [],
   });
