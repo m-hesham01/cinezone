@@ -1,14 +1,26 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { HeaderLogo } from '../src/ui/logo';
+import { colors } from '../src/ui/theme';
 
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ title: 'CineZone' }} />
+      <StatusBar style="light" />
+      <Stack
+        screenOptions={{
+          headerTitle: HeaderLogo,
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.text,
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
+        <Stack.Screen name="index" options={{ title: 'CineZone', headerShown: false }} />
+      </Stack>
     </QueryClientProvider>
   );
 }

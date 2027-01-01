@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { StyleSheet, Text, View } from 'react-native';
 import { API_URL } from '../src/api-url';
 import { fetchHealth } from '../src/fetch-health';
+import { StackedLogo } from '../src/ui/logo';
+import { Screen } from '../src/ui/screen';
+import { Message } from '../src/ui/text';
 
 const REFRESH_MS = 5000;
 
@@ -24,19 +26,9 @@ export default function HomeScreen() {
   const state = health.isError ? 'unreachable' : (health.data?.status ?? fallback);
 
   return (
-    <View style={styles.screen}>
-      <Text accessibilityRole="header" style={styles.title}>
-        CineZone
-      </Text>
-      <Text accessibilityLiveRegion="polite" style={styles.message}>
-        {MESSAGES[state]}
-      </Text>
-    </View>
+    <Screen tabTitle="CineZone">
+      <StackedLogo />
+      <Message isCentered>{MESSAGES[state]}</Message>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
-  title: { fontSize: 32, fontWeight: '700' },
-  message: { fontSize: 16, textAlign: 'center' },
-});

@@ -1,0 +1,16 @@
+/** Velvet: dark curtain colours with one warm accent, so posters stand out. */
+export const colors = {
+  background: '#24101c',
+  field: '#3a1e2e',
+  border: '#9a6e83',
+  text: '#f7ebe4',
+  softText: '#cdb0bb',
+  accent: '#ffb938',
+  onAccent: '#2b1400',
+  error: '#ff9d8f',
+};
+
+export const spacing = { small: 8, medium: 16, large: 24, huge: 48 };
+
+export const CORNER = 12;
+export const CONTENT_WIDTH = 420;
