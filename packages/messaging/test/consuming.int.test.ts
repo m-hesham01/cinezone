@@ -150,7 +150,7 @@ it('removes one-time codes from what it sets aside', async () => {
   const values = deadLetters.map(({ value }) => value).sort();
   expect(values[0]).toBe('');
   expect(JSON.parse(values[1] ?? '')).toMatchObject({ eventId: event.eventId });
-  expect(JSON.stringify(deadLetters)).not.toContain('secret');
+  expect(JSON.stringify(deadLetters)).not.toContain(code);
 });
 
 it('gets the event again when it could not be set aside', async () => {
@@ -173,7 +173,11 @@ it('ignores events it has no handler for', async () => {
 
 async function readDeadLetters(count: number, topic = DEAD_LETTER_TOPIC) {
   const client = new KafkaJS.Kafka({ kafkaJS: { brokers: [kafka.broker] } });
-  const reader = client.consumer({ kafkaJS: { groupId: randomUUID(), fromBeginning: true } });
+  const reader = client.consumer({
+    kafkaJS: { groupId: randomUUID(), fromBeginning: true },
+    // The topic may only exist once something is set aside. Without this, the next look is 5 minutes later.
+    'topic.metadata.refresh.interval.ms': 500,
+  });
   const received: { value: string; error?: string }[] = [];
   await reader.connect();
   await reader.subscribe({ topic });

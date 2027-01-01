@@ -8,15 +8,16 @@ export function allowOrigins(allowedOrigins: readonly string[]): RequestHandler 
   return (req, res, next) => {
     const { origin } = req.headers;
     res.vary('Origin');
-    const isAllowed = origin !== undefined && allowedOrigins.includes(origin);
-    if (isAllowed) {
-      res.set('Access-Control-Allow-Origin', origin);
+    // Answers with the address from our own list, never with what the request claims.
+    const allowed = allowedOrigins.find((ours) => ours === origin);
+    if (allowed) {
+      res.set('Access-Control-Allow-Origin', allowed);
       // Lets the cookie that keeps people signed in travel along.
       res.set('Access-Control-Allow-Credentials', 'true');
     }
 
     const isAsking = req.method === 'OPTIONS' && 'access-control-request-method' in req.headers;
-    if (isAllowed && isAsking) {
+    if (allowed && isAsking) {
       res.set('Access-Control-Allow-Methods', 'GET, POST');
       res.set('Access-Control-Allow-Headers', 'Content-Type');
       res.sendStatus(204);
