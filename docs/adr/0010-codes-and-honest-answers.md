@@ -18,6 +18,8 @@ The first design hid whether an email has an account, confirmed emails with a li
 
 **How sessions last.** Each session remembers whether the box was ticked. Ticked, its newest token has no end date, and its cookie lasts 400 days, the most that browsers allow, starting again on every visit. Unticked, each token lasts a day and its cookie has no end date, so the browser drops it on closing. Used tokens are kept for 30 days to notice stolen ones. On phones the token sits in the Keychain or Keystore, through `expo-secure-store`, and stays out of backups.
 
+**Resetting a password (US-30)** works the same way: an emailed code, from the same hourly limit and with the same 5 attempts, entered together with the new password. It ends every session and starts a new one on that device. An email without an account, or never confirmed, leads to signing up, which sets a password anyway.
+
 ## Consequences
 
 - On a phone, closing the app doesn't end an unticked session, because phones close apps by themselves. It ends after the day.
@@ -25,6 +27,6 @@ The first design hid whether an email has an account, confirmed emails with a li
 - A browser set to reopen its tabs may bring the cookie back after closing. The day without use still applies.
 
 - Anyone can find out whether an email has a CineZone account. That makes password guessing easier to aim, so the sign-in limits (EN-04) matter more.
-- A stranger can use up an email's codes, and make its owner wait up to an hour to sign up.
+- A stranger can use up an email's codes, and make its owner wait up to an hour to sign up or reset a password.
 - A stolen phone stays signed in until its owner resets their password.
 - Nobody can confirm an address without reading its inbox.

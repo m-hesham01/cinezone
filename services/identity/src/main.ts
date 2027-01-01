@@ -12,6 +12,8 @@ import { ConfirmEmail } from './application/confirm-email';
 import { ConfirmationCodes } from './application/confirmation-codes';
 import { RegisterUser } from './application/register-user';
 import { RefreshSession } from './application/refresh-session';
+import { RequestPasswordReset } from './application/request-password-reset';
+import { ResetPassword } from './application/reset-password';
 import { SendNewCode } from './application/send-new-code';
 import { SignIn } from './application/sign-in';
 import { SignOut } from './application/sign-out';
@@ -21,6 +23,7 @@ import { createApp } from './http/app';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher';
 import { createTemporaryKey, JwtSigner, readSigningKey } from './infrastructure/jwt-signer';
 import { MongoCodeLimiter } from './infrastructure/mongo-code-limiter';
+import { MongoPasswordResets } from './infrastructure/mongo-password-resets';
 import { MongoSessionStore } from './infrastructure/mongo-session-store';
 import { MongoUserStore } from './infrastructure/mongo-user-store';
 
@@ -94,7 +97,10 @@ async function createSessionUseCases(config: Config, parts: SessionParts) {
   const confirmEmail = new ConfirmEmail({ users, passwords, sendNewCode, startSession });
   const refreshSession = new RefreshSession({ users, accessTokens, sessions }, rules);
   const signOut = new SignOut(sessions);
-  return { signIn, confirmEmail, refreshSession, signOut };
+  const resets = new MongoPasswordResets(connection, sessions);
+  const requestReset = new RequestPasswordReset(users, resets, codes);
+  const resetPassword = new ResetPassword({ resets, passwords, requestReset, startSession });
+  return { signIn, confirmEmail, refreshSession, signOut, requestReset, resetPassword };
 }
 
 /** Sends what the outbox holds to Kafka. Returns how to stop it. */

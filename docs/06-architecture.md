@@ -47,7 +47,7 @@ Catalog owns what a screen looks like and what a seat costs; Booking owns whethe
 | Topic | Key | Events | Producer | Consumers |
 | --- | --- | --- | --- | --- |
 | identity.user.v1 | userId | UserRegistered, UserRoleChanged | Identity | Notification |
-| identity.email.v1 | userId | AccountEmailRequested: confirm email, sign-up attempt on an existing account, reset password | Identity | Notification |
+| identity.email.v1 | userId | AccountEmailRequested: confirm email, reset password | Identity | Notification |
 | ingestion.catalog.v1 | source ID | CinemaImported, MovieImported, ShowtimeImported | Ingestion | Catalog |
 | ingestion.run.v1 | runId | ImportRunFinished: counts, source errors and how many items the run sent | Ingestion | Catalog |
 | catalog.showtime.v1 | showtimeId | ShowtimeScheduled, ShowtimeUpdated, ShowtimeCancelled | Catalog | Booking |
@@ -112,7 +112,7 @@ Booking only publishes BookingConfirmed; it never knows how anyone is told. Noti
 - **Capabilities:** channels that can carry a QR image also implement SupportsAttachments; text-only channels aren’t forced to.
 - **Dispatcher:** picks the channels for each notification from the user’s preferences and the channels registered at startup, and records one delivery per channel, keyed by event ID and channel so a repeat sends nothing.
 - **How each principle shows:** rendering and sending are separate classes (single responsibility); channels are added, not edited (open/closed); every channel honours the same contract and idempotency rule (Liskov); attachments are a separate interface (interface segregation); the dispatcher depends on interfaces injected at startup (dependency inversion). Each gets a short ADR.
-- **Demo inbox:** the Messages screen in the app shows each user their in-app messages and a copy of every email sent to them, except those carrying a confirmation code or reset link, so a recruiter with a demo account sees the confirmation without access to Mailpit itself.
+- **Demo inbox:** the Messages screen in the app shows each user their in-app messages and a copy of every email sent to them, except those carrying a code, so a recruiter with a demo account sees the confirmation without access to Mailpit itself.
 
 **Admin alerts and system log:** admin messages use the same InAppChannel and Dispatcher, with an AdminAlertPolicy deciding what is worth an alert. Only ImportRunApplied (one message per run), dead-letter messages (one alert per topic per hour), a reused refresh token and 10 or more lockouts in 15 minutes raise one. Everything else that arrives on system.audit.v1 is only written to the system log, an append-only collection that admins can read and nobody can edit. Notification learns who the admins are from UserRegistered and UserRoleChanged, so it never calls Identity. An email or WhatsApp alert for a failed run can be added later as another channel, with no change to the rules.
 

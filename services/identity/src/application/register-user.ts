@@ -44,11 +44,12 @@ export class RegisterUser {
       email: address,
       passwordHash: await this.passwords.hash(password),
       role: 'moviegoer',
-      emailConfirmation: issued.confirmation,
+      emailConfirmation: issued.saved,
       createdAt: new Date(),
     };
     const saved = await this.users.saveRegistration(user, (account) => {
-      const email = codeEmail(account, issued.code, correlationId);
+      const { code } = issued;
+      const email = codeEmail(account, { kind: 'confirm-email', code, correlationId });
       const isNew = account.id === user.id;
       const events = isNew ? [registered(account, correlationId), email] : [email];
       return events;

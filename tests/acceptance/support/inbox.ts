@@ -25,8 +25,13 @@ export async function waitForEmail(to: string, subject: string, position = 1): P
 
 export const INBOX_STEP = { timeout: 2 * EMAIL_WAIT_MS + 5000 };
 
-export async function readCode(email: string, position = 1): Promise<string> {
-  const text = await waitForEmail(email, 'Your CineZone code', position);
+export const readCode = (email: string, position = 1) =>
+  findCode(email, 'Your CineZone code', position);
+export const readResetCode = (email: string, position = 1) =>
+  findCode(email, 'Reset your CineZone password', position);
+
+async function findCode(email: string, subject: string, position: number): Promise<string> {
+  const text = await waitForEmail(email, subject, position);
   const code = /^\d{6}$/m.exec(text)?.[0];
   assert.ok(code, 'the email has no code');
   return code;

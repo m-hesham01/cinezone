@@ -6,19 +6,26 @@ import type { UserStore } from '../application/register-user';
 import type { UserFinder } from '../application/refresh-session';
 import type { CodeStore } from '../application/send-new-code';
 import type { AccountFinder } from '../application/sign-in';
-import type { User } from '../domain/user';
+import type { EmailedCode, User } from '../domain/user';
 
-type UserDocument = Omit<User, 'id'> & { _id: string };
+export type UserDocument = Omit<User, 'id'> & {
+  _id: string;
+  /** The code that allows a new password, while one is waiting. */
+  passwordReset?: EmailedCode | null;
+};
+
+const codeSchema = new Schema<EmailedCode>(
+  { codeHash: String, attemptsLeft: Number, expiresAt: Date },
+  { _id: false },
+);
 
 const userSchema = new Schema<UserDocument>({
   _id: { type: String, required: true },
   email: { type: String, required: true, unique: true },
   passwordHash: { type: String, required: true },
   role: { type: String, required: true, enum: ['moviegoer', 'admin', 'usher'] },
-  emailConfirmation: {
-    type: new Schema({ codeHash: String, attemptsLeft: Number, expiresAt: Date }, { _id: false }),
-    default: null,
-  },
+  emailConfirmation: { type: codeSchema, default: null },
+  passwordReset: { type: codeSchema, default: null },
   createdAt: { type: Date, required: true },
 });
 
@@ -31,6 +38,12 @@ const IS_UNCLAIMED = {
 };
 
 type Ports = UserStore & ConfirmationStore & CodeStore & AccountFinder & UserFinder;
+
+/** The code for a new password stays behind: only MongoPasswordResets needs it. */
+export function toUser(document: UserDocument): User {
+  const { _id: id, email, passwordHash, role, emailConfirmation, createdAt } = document;
+  return { id, email, passwordHash, role, emailConfirmation, createdAt };
+}
 
 export class MongoUserStore implements Ports {
   private readonly users: Model<UserDocument>;
@@ -93,8 +106,8 @@ export class MongoUserStore implements Ports {
     const document = await this.users.findOne(filter).lean();
     if (!document) return null;
 
-    const { _id, ...account } = document;
-    return { id: _id, ...account };
+    const user = toUser(document);
+    return user;
   }
 
   async takeAttempt(email: string, now: Date) {

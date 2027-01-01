@@ -1,6 +1,6 @@
 import type { OutgoingEvent } from '@cinezone/contracts';
 import { Outbox, type OutboxDocument } from '@cinezone/messaging';
-import { Schema, type Connection, type Model } from 'mongoose';
+import { Schema, type ClientSession, type Connection, type Model } from 'mongoose';
 import type { SwappedSession, TokenSwapper } from '../application/refresh-session';
 import type { SessionEnder } from '../application/sign-out';
 import type { SessionStore } from '../application/start-session';
@@ -73,5 +73,10 @@ export class MongoSessionStore implements SessionStore, TokenSwapper, SessionEnd
   async end(tokenHash: string): Promise<void> {
     const token = await this.tokens.findById(tokenHash);
     if (token) await this.tokens.deleteMany({ sessionId: token.sessionId });
+  }
+
+  /** Signs someone out everywhere, as part of a larger change. */
+  async endAll(userId: string, session: ClientSession): Promise<void> {
+    await this.tokens.deleteMany({ userId }, { session });
   }
 }

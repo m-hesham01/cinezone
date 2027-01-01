@@ -2,6 +2,11 @@ import request from 'supertest';
 import type { ConfirmEmail, Refusal } from '../src/application/confirm-email';
 import type { RegisterUser } from '../src/application/register-user';
 import type { RefreshSession } from '../src/application/refresh-session';
+import type {
+  RequestPasswordReset,
+  ResetRequestResult,
+} from '../src/application/request-password-reset';
+import type { ResetPassword, ResetRefusal } from '../src/application/reset-password';
 import type { SignIn, SignInRefusal } from '../src/application/sign-in';
 import type { SignOut } from '../src/application/sign-out';
 import type { SignedIn } from '../src/application/start-session';
@@ -24,6 +29,12 @@ const refresh = jest.fn(async ({ refreshToken }: { refreshToken: string }) =>
     : null,
 );
 const signOut = jest.fn(async () => {});
+const requestReset = jest.fn(async (): Promise<ResetRequestResult> => 'sent');
+const resetPassword = jest.fn(async (): Promise<SignedIn | ResetRefusal> => ({
+  accessToken: 'access',
+  refreshToken: 'refresh',
+  isRemembered: true,
+}));
 const app = createApp({
   logger: { error: jest.fn() },
   health: { check: async () => {}, timeoutMs: 1000 },
@@ -32,6 +43,8 @@ const app = createApp({
   signIn: { execute: signIn } as unknown as SignIn,
   refreshSession: { execute: refresh } as unknown as RefreshSession,
   signOut: { execute: signOut } as unknown as SignOut,
+  requestReset: { execute: requestReset } as unknown as RequestPasswordReset,
+  resetPassword: { execute: resetPassword } as unknown as ResetPassword,
   lifetimes: { accessTokenSeconds: 900, cookieDays: 400 },
 });
 const valid = { email: 'layla@example.com', password: 'a-long-password' };
@@ -243,5 +256,66 @@ describe('POST /auth/refresh', () => {
     expect(withCookie.headers['set-cookie']).toEqual(CLEARED);
     expect(without.status).toBe(200);
     expect(without.body).toEqual(withCookie.body);
+  });
+});
+
+describe('resetting a password', () => {
+  const email = 'layla@example.com';
+  const ask = (input: object) => request(app).post('/auth/password-reset').send(input);
+  const confirm = (input: object = {}) =>
+    request(app)
+      .post('/auth/password-reset/confirm')
+      .send({ ...valid, code: '042815', refreshTokenIn: 'cookie', ...input });
+
+  it('says a code is on its way', async () => {
+    const response = await ask({ email });
+
+    expect(response.status).toBe(202);
+    expect(requestReset).toHaveBeenCalledWith({ email, correlationId: expect.any(String) });
+  });
+
+  it.each([
+    ['no-account', 400, 'NO_ACCOUNT'],
+    ['too-many-codes', 429, 'TOO_MANY_CODES'],
+  ] as const)('explains %s', async (result, status, code) => {
+    requestReset.mockResolvedValueOnce(result);
+    const response = await ask({ email });
+
+    expect(response.status).toBe(status);
+    expect(response.body).toMatchObject({ code });
+  });
+
+  it('signs in with the new password, and remembers the device', async () => {
+    const response = await confirm();
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ accessToken: 'access', expiresInSeconds: 900 });
+    expect(response.headers['set-cookie']?.[0]).toMatch(/^refresh_token=refresh; Max-Age/);
+    expect(resetPassword).toHaveBeenCalledWith(expect.objectContaining({ keepSignedIn: true }));
+  });
+
+  it.each([
+    ['code-not-valid', 400, 'CODE_NOT_VALID'],
+    ['new-code-sent', 400, 'NEW_CODE_SENT'],
+    ['too-many-codes', 429, 'TOO_MANY_CODES'],
+  ] as const)('explains %s and signs nobody in', async (refusal, status, code) => {
+    resetPassword.mockResolvedValueOnce(refusal);
+    const response = await confirm();
+
+    expect(response.status).toBe(status);
+    expect(response.body).toMatchObject({ code });
+    expect(response.headers).not.toHaveProperty('set-cookie');
+  });
+
+  it.each([
+    { password: 'too-short' },
+    { code: '12345' },
+    { code: { $ne: null } },
+    { role: 'admin' },
+  ])('refuses %j without checking it', async (input) => {
+    const response = await confirm(input);
+
+    expect(response.status).toBe(400);
+    expect(resetPassword).not.toHaveBeenCalled();
   });
 });

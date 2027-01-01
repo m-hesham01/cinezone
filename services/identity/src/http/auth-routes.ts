@@ -3,18 +3,10 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { ConfirmEmail, Refusal } from '../application/confirm-email';
 import type { RegisterUser } from '../application/register-user';
-import { CODE_LENGTH } from '../domain/confirmation-code';
-import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './limits';
-import { tooManyCodes } from './problems';
+import { code, email, newPassword } from './fields';
+import { MAX_PASSWORD_LENGTH } from './limits';
+import { codeNotValid, newCodeSent, tooManyCodes } from './problems';
 import { keepSignedIn, refreshTokenIn, sendTokens, tokens, type TokenLifetimes } from './tokens';
-
-const CODE = new RegExp(`^\\d{${CODE_LENGTH}}$`);
-
-const codeNotValid = () =>
-  new HttpProblem(400, 'CODE_NOT_VALID', 'That code isn’t right, or has expired.');
-
-const newCodeSent = () =>
-  new HttpProblem(400, 'NEW_CODE_SENT', 'Too many wrong attempts. We’ve emailed you a new code.');
 
 /** Only someone who entered the right code gets to see this. */
 const signUpReplaced = () =>
@@ -38,8 +30,8 @@ const register = defineRoute({
   group: 'Accounts',
   summary: 'Create an account, or get a new code for one that isn’t confirmed',
   body: {
-    email: z.email().max(MAX_EMAIL_LENGTH).meta({ example: 'layla@example.com' }),
-    password: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH),
+    email,
+    password: newPassword,
   },
   answers: {
     202: {
@@ -56,8 +48,8 @@ const confirm = defineRoute({
   group: 'Accounts',
   summary: 'Confirm an email with the code sent to it, and sign in',
   body: {
-    email: z.email().max(MAX_EMAIL_LENGTH).meta({ example: 'layla@example.com' }),
-    code: z.string().regex(CODE).meta({ example: '042815' }),
+    email,
+    code,
     password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
     refreshTokenIn,
     keepSignedIn,
