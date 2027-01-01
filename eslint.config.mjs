@@ -5,7 +5,15 @@ import tseslint from 'typescript-eslint';
 const infrastructureOnly = ['express', 'mongoose', 'ioredis', 'redis', '@confluentinc/*'];
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/coverage/**', '**/.turbo/**', '**/.expo/**'] },
+  {
+    ignores: [
+      '**/dist/**',
+      '**/coverage/**',
+      '**/.turbo/**',
+      '**/.expo/**',
+      '**/playwright-report/**',
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   {

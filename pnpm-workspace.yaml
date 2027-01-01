@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - services/*
+  - tests/*
 
 # Install scripts are refused unless listed as true.
 allowBuilds:
