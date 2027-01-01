@@ -1,47 +1,48 @@
 ## Prioritised backlog
 
-Ranked top to bottom, estimated in story points (1, 2, 3, 5): 111 points of Must and Should work. The plan assumes about 12 to 14 points per 2-day sprint; the first two sprints will show whether that holds. S1 is the fullest at 15, because sign-up needs the first slice of email sending.
+Ranked top to bottom, estimated in story points (1, 2, 3, 5): 111 points of Must and Should work. The plan assumes about 12 to 14 points per 2-day sprint; the first two sprints will show whether that holds. S1 is the fullest at 16, because sign-up needs the first slice of email sending and the staging deploy moved there.
 
 | Rank | ID | Story | Priority | Points | Sprint |
 | --- | --- | --- | --- | --- | --- |
-| 1 | EN-01 | Walking skeleton deployed | Must | 3 | S0 |
+| 1 | EN-01 | Walking skeleton | Must | 2 | S0 |
 | 2 | EN-07 | Security baseline | Must | 3 | S0 |
 | 3 | EN-02 | Messaging foundation | Must | 5 | S1 |
 | 4 | US-01 | Register, with email confirmation | Must | 5 | S1 |
 | 5 | US-02 | Sign in, stay signed in and sign out | Must | 3 | S1 |
 | 6 | US-03 | Roles and permissions at every layer | Must | 2 | S1 |
-| 7 | SP-01 | Import spike | Must | 1 | S2 |
-| 8 | EN-06 | Seat templates, seed file and dummy users | Must | 3 | S2 |
-| 9 | US-21 | Import from elCinema | Must | 5 | S2 |
-| 10 | US-22 | Movie details from TMDB | Must | 2 | S2 |
-| 11 | US-04 | Place showtimes on screens | Must | 3 | S2 |
-| 12 | US-06 | Now Showing | Must | 2 | S3 |
-| 13 | US-07 | Movie-first booking | Must | 3 | S3 |
-| 14 | US-09 | Cinema-first booking | Must | 2 | S3 |
-| 15 | US-08 | Cinema locator | Must | 5 | S3 |
-| 16 | US-10 | Seat map | Must | 3 | S4 |
-| 17 | US-11 | Hold seats | Must | 5 | S4 |
-| 18 | US-12 | Holds expire | Must | 3 | S4 |
-| 19 | US-13 | Resume my booking | Must | 3 | S4 |
-| 20 | US-14 | Change or release seats | Should | 1 | S5 |
-| 21 | EN-05 | Seat contention load test | Should | 2 | S5 |
-| 22 | US-16 | Pay for held seats | Must | 5 | S5 |
-| 23 | US-17 | QR tickets | Must | 3 | S5 |
-| 24 | US-18 | Your Tickets tab | Must | 3 | S5 |
-| 25 | US-19 | Booking confirmation by email and in-app | Must | 1 | S6 |
-| 26 | US-25 | Messages screen | Must | 2 | S6 |
-| 27 | US-23 | Admin edits survive imports | Must | 3 | S6 |
-| 28 | US-05 | Cancel a showtime | Should | 3 | S6 |
-| 29 | US-20 | Scan at the screen entrance | Must | 3 | S6 |
-| 30 | US-30 | Reset a forgotten password | Should | 2 | S6 |
-| 31 | US-26 | Import result for the admin | Must | 3 | S7 |
-| 32 | US-27 | Review queue for import problems | Must | 3 | S7 |
-| 33 | EN-04 | Rate limiting and sign-in lockout | Must | 3 | S7 |
-| 34 | US-29 | Free seating | Should | 5 | S7 |
-| 35 | US-28 | System log and admin alerts | Should | 3 | S8 |
-| 36 | US-24 | Add or hide a movie | Should | 2 | S8 |
-| 37 | EN-03 | Observability | Should | 3 | S8 |
-| 38 | US-15 | Live seat updates | Could | 3 | Buffer |
+| 7 | EN-08 | Staging deploy | Must | 1 | S1 |
+| 8 | SP-01 | Import spike | Must | 1 | S2 |
+| 9 | EN-06 | Seat templates, seed file and dummy users | Must | 3 | S2 |
+| 10 | US-21 | Import from elCinema | Must | 5 | S2 |
+| 11 | US-22 | Movie details from TMDB | Must | 2 | S2 |
+| 12 | US-04 | Place showtimes on screens | Must | 3 | S2 |
+| 13 | US-06 | Now Showing | Must | 2 | S3 |
+| 14 | US-07 | Movie-first booking | Must | 3 | S3 |
+| 15 | US-09 | Cinema-first booking | Must | 2 | S3 |
+| 16 | US-08 | Cinema locator | Must | 5 | S3 |
+| 17 | US-10 | Seat map | Must | 3 | S4 |
+| 18 | US-11 | Hold seats | Must | 5 | S4 |
+| 19 | US-12 | Holds expire | Must | 3 | S4 |
+| 20 | US-13 | Resume my booking | Must | 3 | S4 |
+| 21 | US-14 | Change or release seats | Should | 1 | S5 |
+| 22 | EN-05 | Seat contention load test | Should | 2 | S5 |
+| 23 | US-16 | Pay for held seats | Must | 5 | S5 |
+| 24 | US-17 | QR tickets | Must | 3 | S5 |
+| 25 | US-18 | Your Tickets tab | Must | 3 | S5 |
+| 26 | US-19 | Booking confirmation by email and in-app | Must | 1 | S6 |
+| 27 | US-25 | Messages screen | Must | 2 | S6 |
+| 28 | US-23 | Admin edits survive imports | Must | 3 | S6 |
+| 29 | US-05 | Cancel a showtime | Should | 3 | S6 |
+| 30 | US-20 | Scan at the screen entrance | Must | 3 | S6 |
+| 31 | US-30 | Reset a forgotten password | Should | 2 | S6 |
+| 32 | US-26 | Import result for the admin | Must | 3 | S7 |
+| 33 | US-27 | Review queue for import problems | Must | 3 | S7 |
+| 34 | EN-04 | Rate limiting and sign-in lockout | Must | 3 | S7 |
+| 35 | US-29 | Free seating | Should | 5 | S7 |
+| 36 | US-28 | System log and admin alerts | Should | 3 | S8 |
+| 37 | US-24 | Add or hide a movie | Should | 2 | S8 |
+| 38 | EN-03 | Observability | Should | 3 | S8 |
+| 39 | US-15 | Live seat updates | Could | 3 | Buffer |
 
 ## Micro-sprint plan
 
@@ -50,7 +51,7 @@ The plan runs 9 sprints over 16 working days, with Days 17 and 18 as buffer. Day
 | Sprint | Days | Goal | Stories | Demo at the end |
 | --- | --- | --- | --- | --- |
 | S0 | Day 1 | A green pipeline and a deployable skeleton, secure from the first commit | EN-01, EN-07 | Expo app shows the gateway’s health check; CI green on the first PR with security scanning; generic errors and security headers in place |
-| S1 | Days 2 to 3 | People can sign up and sign in safely, with roles checked at every layer | EN-02, US-01, US-02, US-03 | Register and confirm on a phone and on web; a wrong password and an unknown email look identical; admin routes answer 404 even when the gateway is skipped |
+| S1 | Days 2 to 3 | People can sign up and sign in safely, with roles checked at every layer | EN-02, US-01, US-02, US-03, EN-08 | Register and confirm on a phone and on web; a wrong password and an unknown email look identical; admin routes answer 404 even when the gateway is skipped |
 | S2 | Days 4 to 5 | Real cinemas, movies and showtimes flow in | SP-01, EN-06, US-21, US-22, US-04 | The import runs against elCinema and TMDB; showtimes land on screens; a rerun creates no duplicates |
 | S3 | Days 6 to 7 | Find a movie or a cinema | US-06, US-07, US-09, US-08 | Poster grid down to a showtime; map and nearest-first list down to a cinema’s showtimes |
 | S4 | Days 8 to 9 | Seats are held fairly and never lock out their holder | US-10, US-11, US-12, US-13 | Two phones race for one seat; the app is closed mid-booking and resumed; a hold expires live |

@@ -555,7 +555,8 @@ Scenario: The log can't be edited
 
 These have no end user, but each has acceptance criteria of its own.
 
-- **EN-01 Walking skeleton:** monorepo, gateway and one service, CI green, deployed to staging on Day 1.
+- **EN-01 Walking skeleton:** monorepo, gateway and one service, the Expo app showing the gateway’s health, CI green, and acceptance and browser tests running against the full stack.
+- **EN-08 Staging deploy:** every merge to main deploys the full stack to staging over HTTPS, followed by smoke tests and the acceptance suite. Split from EN-01 because the free Oracle VM wasn’t available on Day 1. Until it is done, stories finish without the staging check, and they are all checked there once it exists.
 - **EN-02 Messaging foundation:** shared event envelope and schemas, transactional outbox, idempotent consumers, dead-letter topics. Audit events are published from S1; until US-28 stores them, scenarios that mention the audit log check system.audit.v1, which keeps its events long enough for US-28 to load them.
 - **EN-03 Observability:** structured JSON logs, request IDs across services and Kafka, health and readiness endpoints, basic metrics.
 - **EN-04 Rate limiting and sign-in lockout:** per user and per IP at the gateway, backed by Redis, with tighter limits and growing delays on sign-in, registration, password reset and hold creation.

@@ -70,4 +70,5 @@ Run these from the repo root:
 - `pnpm stack:up` builds and starts everything in Docker: the services, MongoDB, Redis and Kafka. `pnpm stack:down` stops it and keeps the data. It uses port 4000 too, so stop `pnpm dev` first.
 - `pnpm app` starts the Expo app on http://localhost:8081. Scan its QR code with Expo Go to open it on a phone on the same Wi-Fi. A phone needs the gateway from `pnpm dev`, because the Docker stack only answers this computer.
 - `pnpm test`, `pnpm typecheck` and `pnpm build` run through Turborepo. For one service, add a filter, for example `pnpm test --filter=@cinezone/gateway`.
+- `pnpm test:acceptance` runs the Cucumber scenarios and `pnpm test:e2e` the Playwright browser tests. Start the services first, with `pnpm stack:up` or `pnpm dev`, and the app with `pnpm app`.
 - `pnpm lint` and `pnpm format`.
