@@ -52,7 +52,8 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
   stack:
-    runs-on: ubuntu-latest
+    # ARM, like the server, so these exact images can be deployed.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -83,6 +84,18 @@ jobs:
       - name: Show logs on failure
         if: failure()
         run: docker compose -f infra/docker-compose.yml logs --tail 100
+      # Handed over as a file, so the job that runs the tests can't publish images itself.
+      - name: Keep the tested images for the deploy
+        if: github.event_name == 'push'
+        run: docker save cinezone-gateway cinezone-identity cinezone-web | zstd -T0 > images.tar.zst
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: images
+          path: images.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
 
   deploy:
     needs: [checks, stack]

@@ -1,0 +1,32 @@
+name: Cleanup
+
+# GitHub stores 10 GB of caches and then deletes the oldest, so closed pull requests give theirs back.
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  pull-requests: read
+
+jobs:
+  caches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Delete the caches of closed pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          refs=$(gh api --paginate "repos/$GH_REPO/actions/caches?per_page=100" \
+            --jq '.actions_caches[].ref | select(startswith("refs/pull/"))' | sort -u)
+          for ref in $refs; do
+            number=$(cut -d/ -f3 <<< "$ref")
+            state=$(gh pr view "$number" --json state --jq .state)
+            if [ "$state" != OPEN ]; then
+              echo "Pull request $number is closed"
+              gh cache delete --all --ref "$ref"
+            fi
+          done

@@ -19,14 +19,16 @@ RUN pnpm --filter "@cinezone/$SERVICE..." run build \
 
 FROM node:22-alpine
 ENV NODE_ENV=production
+LABEL org.opencontainers.image.source=https://github.com/m-hesham01/cinezone
 # CI passes the date, so a cached image still gets each day's security updates.
 ARG UPDATES_FROM
 # Take security fixes the base image does not have yet, and remove npm, which is only needed to build.
 RUN apk upgrade --no-cache \
   && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn*
 WORKDIR /app
-COPY --from=build /app/package.json ./
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
+# --link: when a step above changes, reuse these layers instead of fetching the whole build stage.
+COPY --link --from=build /app/package.json ./
+COPY --link --from=build /app/node_modules ./node_modules
+COPY --link --from=build /app/dist ./dist
 USER node
 CMD ["node", "dist/main.js"]
