@@ -1,17 +1,19 @@
+# syntax=docker/dockerfile:1
 # One Dockerfile for every service: docker build -f infra/Dockerfile --build-arg SERVICE=gateway .
 
-# Shared by every service, and only rebuilt when the lockfile or workspace settings change.
+# Shared by every service, and only rebuilt when a package.json, the lockfile or the workspace
+# settings change. The filters leave out the mobile app and its dependencies.
 FROM node:22-alpine AS dependencies
 WORKDIR /repo
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN npm install -g "$(node -p "require('./package.json').packageManager")" && pnpm fetch
+COPY --parents package.json pnpm-lock.yaml pnpm-workspace.yaml services/*/package.json ./
+RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
+  && pnpm install --frozen-lockfile --ignore-scripts --filter cinezone --filter "./services/*"
 
 FROM dependencies AS build
 ARG SERVICE
 COPY tsconfig.base.json ./
 COPY services ./services
-RUN pnpm install --frozen-lockfile --offline --ignore-scripts \
-  && pnpm --filter "@cinezone/$SERVICE" run build \
+RUN pnpm --filter "@cinezone/$SERVICE" run build \
   && pnpm --filter "@cinezone/$SERVICE" deploy --legacy --prod --prefer-offline --ignore-scripts /app
 
 FROM node:22-alpine
