@@ -18,8 +18,9 @@ RUN pnpm --filter "@cinezone/$SERVICE" run build \
 
 FROM node:22-alpine
 ENV NODE_ENV=production
-# npm is only needed to build, and brings its own dependencies to keep patched.
-RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn*
+# Take security fixes the base image does not have yet, and remove npm, which is only needed to build.
+RUN apk upgrade --no-cache \
+  && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn*
 WORKDIR /app
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
