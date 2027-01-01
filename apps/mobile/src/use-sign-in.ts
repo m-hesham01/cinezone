@@ -6,7 +6,7 @@ import { API_URL } from './api-url';
 import { useEntry } from './entry';
 
 const MISTAKES = {
-  'wrong-password': 'That password isn’t right',
+  'wrong-password': 'Invalid email or password',
   'too-many-codes': 'Too many codes for this email. Please try again in an hour.',
 };
 

@@ -73,7 +73,7 @@ Scenario: Signing in with an email that has no account
 
 Scenario: Signing in with a wrong password
   When someone signs in with a wrong password for a real account
-  Then they are told the password isn't right
+  Then they see "Invalid email or password"
 
 Scenario: Signing in before confirming the email
   Given Layla has signed up but not entered her code

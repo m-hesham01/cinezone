@@ -21,7 +21,7 @@ Feature: US-02 Sign in and stay signed in
   Scenario: Signing in with a wrong password
     Given Layla has an account with a confirmed email
     When someone signs in with a wrong password for it
-    Then they are told the password isn't right
+    Then they see "Invalid email or password"
 
   @inbox
   Scenario: Signing in before confirming the email

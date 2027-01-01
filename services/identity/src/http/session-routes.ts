@@ -12,7 +12,7 @@ import { refreshTokenIn, sendTokens, tokens, type TokenLifetimes } from './token
 const noAccount = () =>
   new HttpProblem(400, 'NO_ACCOUNT', 'There is no account with this email yet. Sign up first.');
 
-const wrongPassword = () => new HttpProblem(400, 'WRONG_PASSWORD', 'That password isn’t right.');
+const wrongPassword = () => new HttpProblem(400, 'WRONG_PASSWORD', 'Invalid email or password');
 
 const emailNotConfirmed = () =>
   new HttpProblem(400, 'EMAIL_NOT_CONFIRMED', 'Confirm your email first. We’ve sent a new code.');

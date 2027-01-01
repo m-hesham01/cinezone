@@ -29,7 +29,7 @@ test('an unknown email leads to registering, and a known one back to signing in'
   await expect(emailField(page)).toHaveValue(email);
 
   await signIn(page, email, 'not-her-password');
-  await expect(page.getByText('That password isn’t right')).toBeVisible();
+  await expect(page.getByText('Invalid email or password')).toBeVisible();
   await signIn(page, email, PASSWORD);
   await expect(page.getByText('You’re signed in')).toBeVisible();
 });

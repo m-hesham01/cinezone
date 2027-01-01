@@ -86,8 +86,9 @@ Then('they are told there is no account with it yet', function (this: SignInWorl
   assertRefused(this, 'NO_ACCOUNT');
 });
 
-Then("they are told the password isn't right", function (this: SignInWorld) {
+Then('they see "Invalid email or password"', function (this: SignInWorld) {
   assertRefused(this, 'WRONG_PASSWORD');
+  assert.equal(this.answers[0]?.body.title, 'Invalid email or password');
 });
 
 Then(
