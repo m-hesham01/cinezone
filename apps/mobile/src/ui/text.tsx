@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from 'react';
 import { StyleSheet, Text } from 'react-native';
+import { fonts } from './fonts';
 import { colors } from './theme';
 
 export function Title({ children }: PropsWithChildren) {
@@ -31,8 +32,8 @@ export function ErrorMessage({ children }: PropsWithChildren) {
 }
 
 const styles = StyleSheet.create({
-  title: { color: colors.text, fontSize: 34, lineHeight: 40, fontWeight: '700' },
-  message: { color: colors.softText, fontSize: 16, lineHeight: 24 },
+  title: { color: colors.text, fontFamily: fonts.title, fontSize: 36, lineHeight: 46 },
+  message: { color: colors.softText, fontFamily: fonts.text, fontSize: 16, lineHeight: 24 },
   centered: { textAlign: 'center' },
-  error: { color: colors.error, fontSize: 15, lineHeight: 22 },
+  error: { color: colors.error, fontFamily: fonts.text, fontSize: 15, lineHeight: 22 },
 });

@@ -1,5 +1,6 @@
 import { Link, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
+import { fonts } from './fonts';
 import { colors, CORNER, spacing } from './theme';
 
 interface ButtonProps {
@@ -39,5 +40,5 @@ const styles = StyleSheet.create({
     padding: spacing.medium,
   },
   dimmed: { opacity: 0.7 },
-  label: { color: colors.onAccent, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  label: { color: colors.onAccent, fontFamily: fonts.button, fontSize: 16, textAlign: 'center' },
 });

@@ -1,4 +1,5 @@
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { fonts } from './fonts';
 import { ErrorMessage } from './text';
 import { colors, CORNER, spacing } from './theme';
 
@@ -24,7 +25,7 @@ export function TextField({ label, error, ...input }: TextFieldProps) {
 
 const styles = StyleSheet.create({
   field: { gap: spacing.small },
-  label: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  label: { color: colors.text, fontFamily: fonts.label, fontSize: 15 },
   // Phones zoom in on a focused field when its text is smaller than 16.
   input: {
     backgroundColor: colors.field,
@@ -32,6 +33,7 @@ const styles = StyleSheet.create({
     borderRadius: CORNER,
     borderWidth: 1,
     color: colors.text,
+    fontFamily: fonts.text,
     fontSize: 16,
     padding: 14,
   },
