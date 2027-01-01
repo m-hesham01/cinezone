@@ -79,7 +79,7 @@ Catalog owns what a screen looks like and what a seat costs; Booking owns whethe
 Booking talks to payments through one PaymentProvider interface with two adapters, chosen by configuration (PAYMENT\_PROVIDER=mock or paymob).
 
 - **Mock provider (v1.0.0):** a small checkout page with “succeed” and “decline” buttons, which then calls Booking’s webhook with the same payload shape and HMAC signature scheme as Paymob’s transaction callback. Costs nothing and needs no account.
-- **Paymob adapter:** creates a payment through Paymob’s API and checks Paymob’s HMAC on the callback. Switched on once a Paymob account gives us test keys. Their integration checklist grants the test environment at account creation, before the paperwork review ([Paymob docs](https://developers.paymob.com/paymob-docs/getting-started/integration-checklist)), but this is not confirmed until an account exists.
+- **Paymob adapter:** creates a payment through Paymob’s API and checks Paymob’s HMAC on the callback. Planned for S5: the Paymob account is open and its dashboard shows test keys, not yet tried. Until then the mock provider stands in.
 - **Webhook endpoint:** POST /api/v1/payments/webhooks/{provider}, public, rejected with 401 unless the HMAC matches, handled once per transaction ID.
 - **Why it matters:** the swap needs no change outside the adapter, which is the point of the interface and a good design story for Egyptian recruiters who know Paymob.
 

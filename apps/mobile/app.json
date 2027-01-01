@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "CineZone",
+    "slug": "cinezone",
+    "scheme": "cinezone",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-router"],
+    "experiments": { "typedRoutes": true }
+  }
+}

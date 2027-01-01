@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "app": "pnpm --filter @cinezone/mobile start",
     "stack:up": "docker compose -f infra/docker-compose.yml up --build --detach --wait",
     "stack:down": "docker compose -f infra/docker-compose.yml down",
     "build": "turbo run build",

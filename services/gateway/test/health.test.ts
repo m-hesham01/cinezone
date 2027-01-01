@@ -6,6 +6,7 @@ import { createApp } from '../src/http/app';
 import { HttpServiceProbe } from '../src/infrastructure/http-service-probe';
 
 const TIMEOUT_MS = 100;
+const WEB_ORIGIN = 'https://app.cinezone.test';
 
 describe('GET /api/v1/health', () => {
   let service: Server;
@@ -30,7 +31,8 @@ describe('GET /api/v1/health', () => {
 
   function callGateway() {
     const probe = new HttpServiceProbe(serviceUrl, TIMEOUT_MS);
-    const response = request(createApp(new CheckHealth([probe]))).get('/api/v1/health');
+    const app = createApp(new CheckHealth([probe]), [WEB_ORIGIN]);
+    const response = request(app).get('/api/v1/health');
     return response;
   }
 
@@ -51,4 +53,12 @@ describe('GET /api/v1/health', () => {
       expect(response.body).toEqual({ status: 'degraded' });
     },
   );
+
+  it('lets only the CineZone web app read answers in a browser', async () => {
+    answer = 'ok';
+    const own = await callGateway().set('Origin', WEB_ORIGIN);
+    const other = await callGateway().set('Origin', 'https://evil.test');
+    expect(own.headers['access-control-allow-origin']).toBe(WEB_ORIGIN);
+    expect(other.headers).not.toHaveProperty('access-control-allow-origin');
+  });
 });

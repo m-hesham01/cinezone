@@ -3,6 +3,10 @@ import { z } from 'zod';
 const configSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   IDENTITY_URL: z.url().default('http://localhost:4001'),
+  WEB_ORIGINS: z
+    .string()
+    .default('http://localhost:8081')
+    .transform((origins) => origins.split(',')),
   HEALTH_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
 });
 
