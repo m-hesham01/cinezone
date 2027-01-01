@@ -16,9 +16,13 @@ The first design hid whether an email has an account, confirmed emails with a li
 - **Honest answers.** Signing in with an unknown email leads to signing up, and signing up with a known one leads to signing in, with the email filled in. A wrong password answers "Invalid email or password", the wording people know. Until an email is confirmed, a wrong password counts as having no account, because the account may be a stranger's and signing up replaces it. Nobody is emailed about a second sign-up any more, since the person signing up is told.
 - **Sessions don't expire, unless asked to.** Signing in has a "Keep me signed in" box, ticked at first. Ticked, and after signing up, people stay signed in on a device until they sign out, delete the app or reset their password. Tokens are still swapped on every use, and a stolen one still ends its session. Unticked, the session ends after a day without use, or when the browser closes.
 
-Lasting sessions follow in their own pull request.
+**How sessions last.** Each session remembers whether the box was ticked. Ticked, its newest token has no end date, and its cookie lasts 400 days, the most that browsers allow, starting again on every visit. Unticked, each token lasts a day and its cookie has no end date, so the browser drops it on closing. Used tokens are kept for 30 days to notice stolen ones. On phones the token sits in the Keychain or Keystore, through `expo-secure-store`, and stays out of backups.
 
 ## Consequences
+
+- On a phone, closing the app doesn't end an unticked session, because phones close apps by themselves. It ends after the day.
+- iPhones keep the Keychain when an app is deleted, so installing CineZone again would find the old session. This has to be solved before there is an installable iPhone app.
+- A browser set to reopen its tabs may bring the cookie back after closing. The day without use still applies.
 
 - Anyone can find out whether an email has a CineZone account. That makes password guessing easier to aim, so the sign-in limits (EN-04) matter more.
 - A stranger can use up an email's codes, and make its owner wait up to an hour to sign up.

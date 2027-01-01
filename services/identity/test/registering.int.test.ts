@@ -22,12 +22,17 @@ const register = (email: string, correlationId = randomUUID(), password = PASSWO
   registerUser.execute({ email, password, correlationId });
 const confirm = (code: string) =>
   confirmEmail.execute({
+    keepSignedIn: true,
     email: 'layla@example.com',
     code,
     password: PASSWORD,
     correlationId: randomUUID(),
   });
-const SIGNED_IN = { accessToken: 'access token', refreshToken: expect.any(String) };
+const SIGNED_IN = {
+  accessToken: 'access token',
+  refreshToken: expect.any(String),
+  isRemembered: true,
+};
 const findUser = () => users().findOne({ email: 'layla@example.com' });
 
 /** The codes emailed so far, oldest first. */
@@ -49,7 +54,10 @@ beforeAll(async () => {
   const sessions = new MongoSessionStore(mongo.connection);
   await sessions.prepare();
   const passwords = new Argon2PasswordHasher();
-  const startSession = new StartSession({ sign: async () => 'access token' }, sessions, 7);
+  const startSession = new StartSession({ sign: async () => 'access token' }, sessions, {
+    forgottenAfterDays: 1,
+    usedTokensKeptDays: 30,
+  });
   const limiter = new MongoCodeLimiter(mongo.connection, 5);
   await limiter.prepare();
   const codes = new ConfirmationCodes(limiter, passwords, { validMinutes: 10, attempts: 5 });

@@ -58,7 +58,7 @@ async function start(config: Config): Promise<void> {
     ...sessionUseCases,
     lifetimes: {
       accessTokenSeconds: config.ACCESS_TOKEN_SECONDS,
-      refreshTokenDays: config.REFRESH_TOKEN_DAYS,
+      cookieDays: config.REMEMBERED_COOKIE_DAYS,
     },
   });
   const close = async () => {
@@ -84,14 +84,15 @@ async function createSessionUseCases(config: Config, parts: SessionParts) {
     ? readSigningKey(config.ACCESS_TOKEN_KEY)
     : createTemporaryKey();
   const accessTokens = new JwtSigner(key, config.ACCESS_TOKEN_SECONDS);
-  const startSession = new StartSession(accessTokens, sessions, config.REFRESH_TOKEN_DAYS);
+  const rules = {
+    forgottenAfterDays: config.FORGOTTEN_SESSION_DAYS,
+    usedTokensKeptDays: config.USED_TOKEN_DAYS,
+  };
+  const startSession = new StartSession(accessTokens, sessions, rules);
   const sendNewCode = new SendNewCode(users, codes);
   const signIn = new SignIn({ accounts: users, passwords, sendNewCode, startSession });
   const confirmEmail = new ConfirmEmail({ users, passwords, sendNewCode, startSession });
-  const refreshSession = new RefreshSession(
-    { users, accessTokens, sessions },
-    config.REFRESH_TOKEN_DAYS,
-  );
+  const refreshSession = new RefreshSession({ users, accessTokens, sessions }, rules);
   const signOut = new SignOut(sessions);
   return { signIn, confirmEmail, refreshSession, signOut };
 }

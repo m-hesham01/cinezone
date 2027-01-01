@@ -277,6 +277,11 @@
                       "body"
                     ],
                     "description": "Browsers use a cookie that scripts can’t read. Phones keep it in secure storage."
+                  },
+                  "keepSignedIn": {
+                    "default": true,
+                    "description": "If not, the session ends after a day without use, or when the browser is closed.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -393,6 +398,11 @@
                       "body"
                     ],
                     "description": "Browsers use a cookie that scripts can’t read. Phones keep it in secure storage."
+                  },
+                  "keepSignedIn": {
+                    "default": true,
+                    "description": "If not, the session ends after a day without use, or when the browser is closed.",
+                    "type": "boolean"
                   }
                 },
                 "required": [

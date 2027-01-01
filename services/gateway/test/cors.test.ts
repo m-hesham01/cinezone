@@ -15,6 +15,7 @@ it('lets our own pages send JSON', async () => {
 
   expect(response.status).toBe(204);
   expect(response.headers['access-control-allow-origin']).toBe(OURS);
+  expect(response.headers['access-control-allow-credentials']).toBe('true');
   expect(response.headers['access-control-allow-headers']).toBe('Content-Type');
 });
 
@@ -23,5 +24,6 @@ it('allows nothing to pages from anywhere else', async () => {
 
   expect(response.status).toBe(404);
   expect(response.headers).not.toHaveProperty('access-control-allow-origin');
+  expect(response.headers).not.toHaveProperty('access-control-allow-credentials');
   expect(response.headers).not.toHaveProperty('access-control-allow-headers');
 });

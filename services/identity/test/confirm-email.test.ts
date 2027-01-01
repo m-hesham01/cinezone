@@ -4,7 +4,7 @@ import { ConfirmEmail } from '../src/application/confirm-email';
 import { SendNewCode } from '../src/application/send-new-code';
 import type { StartSession } from '../src/application/start-session';
 
-const SIGNED_IN = { accessToken: 'access', refreshToken: 'refresh' };
+const SIGNED_IN = { accessToken: 'access', refreshToken: 'refresh', isRemembered: true };
 
 function setUp({ attemptsLeft = 4, isAllowed = true, isConfirmed = true } = {}) {
   const layla = {
@@ -26,7 +26,8 @@ function setUp({ attemptsLeft = 4, isAllowed = true, isConfirmed = true } = {}) 
   };
   const limits = { validMinutes: 10, attempts: 5 };
   const codes = new ConfirmationCodes({ take: async () => isAllowed }, hasher, limits);
-  const startSession = { execute: async () => SIGNED_IN } as unknown as StartSession;
+  const start = jest.fn(async () => SIGNED_IN);
+  const startSession = { execute: start } as unknown as StartSession;
   const confirmEmail = new ConfirmEmail({
     users,
     passwords: hasher,
@@ -38,10 +39,11 @@ function setUp({ attemptsLeft = 4, isAllowed = true, isConfirmed = true } = {}) 
       email: ' Layla@example.com',
       code: '042815',
       password: 'right',
+      keepSignedIn: true,
       correlationId: randomUUID(),
       ...input,
     });
-  return { confirm, users, layla };
+  return { confirm, start, users, layla };
 }
 
 describe('ConfirmEmail', () => {
@@ -50,6 +52,13 @@ describe('ConfirmEmail', () => {
 
     expect(await confirm()).toEqual(SIGNED_IN);
     expect(users.confirmEmail).toHaveBeenCalledWith(layla.id, 'hash of 042815');
+  });
+
+  it.each([true, false])('passes on whether to keep them signed in (%s)', async (keepSignedIn) => {
+    const { confirm, start } = setUp();
+    await confirm({ keepSignedIn });
+
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ isRemembered: keepSignedIn }));
   });
 
   it.each([

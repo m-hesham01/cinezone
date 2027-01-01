@@ -12,8 +12,10 @@ const SETTINGS: CookieOptions = {
   path: '/api/v1/auth',
 };
 
-export function setRefreshCookie(res: Response, refreshToken: string, days: number): void {
-  res.cookie(NAME, refreshToken, { ...SETTINGS, maxAge: days * MS_PER_DAY });
+/** Without a number of days, the browser forgets the cookie when it is closed. */
+export function setRefreshCookie(res: Response, refreshToken: string, days?: number): void {
+  const settings = days === undefined ? SETTINGS : { ...SETTINGS, maxAge: days * MS_PER_DAY };
+  res.cookie(NAME, refreshToken, settings);
 }
 
 export function clearRefreshCookie(res: Response): void {

@@ -11,13 +11,17 @@ const execute = jest.fn(async () => 'accepted');
 const confirm = jest.fn(async (): Promise<SignedIn | Refusal> => ({
   accessToken: 'access',
   refreshToken: 'refresh',
+  isRemembered: true,
 }));
-const signIn = jest.fn(async (): Promise<SignedIn | SignInRefusal> => ({
+const signIn = jest.fn<Promise<SignedIn | SignInRefusal>, [object]>(async () => ({
   accessToken: 'access',
   refreshToken: 'refresh',
+  isRemembered: true,
 }));
 const refresh = jest.fn(async ({ refreshToken }: { refreshToken: string }) =>
-  refreshToken === 'unused' ? { accessToken: 'access', refreshToken: 'next' } : null,
+  refreshToken === 'unused'
+    ? { accessToken: 'access', refreshToken: 'next', isRemembered: true }
+    : null,
 );
 const signOut = jest.fn(async () => {});
 const app = createApp({
@@ -28,7 +32,7 @@ const app = createApp({
   signIn: { execute: signIn } as unknown as SignIn,
   refreshSession: { execute: refresh } as unknown as RefreshSession,
   signOut: { execute: signOut } as unknown as SignOut,
-  lifetimes: { accessTokenSeconds: 900, refreshTokenDays: 7 },
+  lifetimes: { accessTokenSeconds: 900, cookieDays: 400 },
 });
 const valid = { email: 'layla@example.com', password: 'a-long-password' };
 
@@ -149,9 +153,26 @@ describe('POST /auth/login', () => {
     expect(response.body).toEqual({ accessToken: 'access', expiresInSeconds: 900 });
     expect(response.headers['set-cookie']).toEqual([
       expect.stringMatching(
-        /^refresh_token=refresh; Max-Age=604800; Path=\/api\/v1\/auth;.*HttpOnly; Secure; SameSite=Strict$/,
+        /^refresh_token=refresh; Max-Age=34560000; Path=\/api\/v1\/auth;.*HttpOnly; Secure; SameSite=Strict$/,
       ),
     ]);
+  });
+
+  it('remembers people unless they ask not to be', async () => {
+    await login({ refreshTokenIn: 'cookie' });
+    expect(signIn).toHaveBeenLastCalledWith(expect.objectContaining({ keepSignedIn: true }));
+
+    await login({ refreshTokenIn: 'cookie', keepSignedIn: false });
+    expect(signIn).toHaveBeenLastCalledWith(expect.objectContaining({ keepSignedIn: false }));
+  });
+
+  it('gives a cookie that ends with the browser when they ask not to be', async () => {
+    const forgotten = { accessToken: 'access', refreshToken: 'refresh', isRemembered: false };
+    signIn.mockResolvedValueOnce(forgotten);
+    const response = await login({ refreshTokenIn: 'cookie', keepSignedIn: false });
+
+    expect(response.headers['set-cookie']?.[0]).toMatch(/^refresh_token=refresh; Path/);
+    expect(response.headers['set-cookie']?.[0]).not.toMatch(/Max-Age|Expires/);
   });
 
   it.each([

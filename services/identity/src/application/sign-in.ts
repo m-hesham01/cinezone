@@ -20,6 +20,7 @@ interface SignInPorts {
 interface Credentials {
   email: string;
   password: string;
+  keepSignedIn: boolean;
   correlationId: string;
 }
 
@@ -47,7 +48,8 @@ export class SignIn {
       return refusal;
     }
 
-    const signedIn = await startSession.execute(user, input.correlationId);
+    const { keepSignedIn: isRemembered, correlationId } = input;
+    const signedIn = await startSession.execute({ user, isRemembered, correlationId });
     return signedIn;
   }
 }

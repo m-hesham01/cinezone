@@ -6,7 +6,7 @@ import type { RegisterUser } from '../application/register-user';
 import { CODE_LENGTH } from '../domain/confirmation-code';
 import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './limits';
 import { tooManyCodes } from './problems';
-import { refreshTokenIn, sendTokens, tokens, type TokenLifetimes } from './tokens';
+import { keepSignedIn, refreshTokenIn, sendTokens, tokens, type TokenLifetimes } from './tokens';
 
 const CODE = new RegExp(`^\\d{${CODE_LENGTH}}$`);
 
@@ -60,6 +60,7 @@ const confirm = defineRoute({
     code: z.string().regex(CODE).meta({ example: '042815' }),
     password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
     refreshTokenIn,
+    keepSignedIn,
   },
   answers: {
     200: { description: 'The email is confirmed and its owner signed in.', body: tokens },
