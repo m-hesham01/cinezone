@@ -1,0 +1,55 @@
+import { z } from 'zod';
+
+// Identity checks these again. They are here so people see a mistake before sending it.
+const MIN_PASSWORD_LENGTH = 10;
+const MAX_PASSWORD_LENGTH = 128;
+
+export const signUpSchema = z.object({
+  email: z.string().trim().pipe(z.email('Enter an email address, like name@example.com')),
+  password: z
+    .string()
+    .min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters`)
+    .max(MAX_PASSWORD_LENGTH, `Use at most ${MAX_PASSWORD_LENGTH} characters`),
+});
+
+export type SignUp = z.infer<typeof signUpSchema>;
+export type SignUpErrors = Partial<Record<keyof SignUp, string>>;
+
+const LINK_NOT_VALID = 'LINK_NOT_VALID';
+const problemSchema = z.object({ code: z.string() });
+
+/** The first mistake in each field. Empty when there are none. */
+export function findMistakes(input: SignUp): SignUpErrors {
+  const { error } = signUpSchema.safeParse(input);
+  if (!error) return {};
+
+  const { fieldErrors } = z.flattenError(error);
+  const mistakes = { email: fieldErrors.email?.[0], password: fieldErrors.password?.[0] };
+  return mistakes;
+}
+
+async function post(url: string, body: object): Promise<Response> {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return response;
+}
+
+/** The answer is the same whether or not the email has an account, so there is nothing to return. */
+export async function signUp(apiUrl: string, input: SignUp): Promise<void> {
+  const account = signUpSchema.parse(input);
+  const response = await post(`${apiUrl}/api/v1/auth/register`, account);
+  if (!response.ok) throw new Error(`Signing up answered ${response.status}`);
+}
+
+/** False when the link was used, has expired or never existed. Throws when it couldn't be checked. */
+export async function confirmEmail(apiUrl: string, token: string): Promise<boolean> {
+  const response = await post(`${apiUrl}/api/v1/auth/confirm-email`, { token });
+  if (response.ok) return true;
+
+  const problem = problemSchema.safeParse(await response.json());
+  if (problem.data?.code === LINK_NOT_VALID) return false;
+  throw new Error(`Confirming an email answered ${response.status}`);
+}

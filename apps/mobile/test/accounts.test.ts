@@ -1,0 +1,58 @@
+import { confirmEmail, findMistakes, signUp } from '../src/accounts';
+
+const API = 'http://gateway.test';
+const fetchMock = jest.spyOn(globalThis, 'fetch');
+const answer = (status: number, body: object = {}) =>
+  fetchMock.mockResolvedValueOnce(Response.json(body, { status }));
+
+afterAll(() => fetchMock.mockRestore());
+
+describe('findMistakes', () => {
+  it('finds none in a valid sign-up, even with spaces around the email', () => {
+    expect(findMistakes({ email: ' layla@example.com ', password: 'x'.repeat(10) })).toEqual({});
+  });
+
+  it.each([
+    ['layla', 'x'.repeat(10), { email: 'Enter an email address, like name@example.com' }],
+    ['layla@example.com', 'x'.repeat(9), { password: 'Use at least 10 characters' }],
+    ['layla@example.com', 'x'.repeat(129), { password: 'Use at most 128 characters' }],
+  ])('explains what is wrong with %s and its password', (email, password, mistakes) => {
+    expect(findMistakes({ email, password })).toEqual(mistakes);
+  });
+});
+
+describe('signUp', () => {
+  const account = { email: ' layla@example.com', password: 'a-long-password' };
+
+  it('sends the email without the spaces around it', async () => {
+    answer(202);
+    await signUp(API, account);
+
+    const [url, request] = fetchMock.mock.lastCall ?? [];
+    expect(url).toBe(`${API}/api/v1/auth/register`);
+    expect(JSON.parse(String(request?.body))).toEqual({ ...account, email: 'layla@example.com' });
+  });
+
+  it('fails when the server refuses', async () => {
+    answer(503);
+
+    await expect(signUp(API, account)).rejects.toThrow('503');
+  });
+});
+
+describe('confirmEmail', () => {
+  it.each([
+    [200, {}, true],
+    [400, { code: 'LINK_NOT_VALID' }, false],
+  ])('reads a %i answer', async (status, body, isConfirmed) => {
+    answer(status, body);
+
+    expect(await confirmEmail(API, 'token')).toBe(isConfirmed);
+  });
+
+  it('does not call a link invalid when it could not be checked', async () => {
+    answer(503, { code: 'UNAVAILABLE' });
+
+    await expect(confirmEmail(API, 'token')).rejects.toThrow('503');
+  });
+});

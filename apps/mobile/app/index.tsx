@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { API_URL } from '../src/api-url';
 import { fetchHealth } from '../src/fetch-health';
+import { ButtonLink } from '../src/ui/button';
 import { StackedLogo } from '../src/ui/logo';
 import { Screen } from '../src/ui/screen';
 import { Message } from '../src/ui/text';
@@ -29,6 +30,7 @@ export default function HomeScreen() {
     <Screen tabTitle="CineZone">
       <StackedLogo />
       <Message isCentered>{MESSAGES[state]}</Message>
+      <ButtonLink label="Create account" href="/sign-up" />
     </Screen>
   );
 }
