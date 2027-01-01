@@ -1,8 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { confirmEmail, signUp, type Credentials } from './accounts';
+import { signUp, type Credentials } from './accounts';
 import { API_URL } from './api-url';
 import { useCountdown } from './countdown';
+import { sessions, useMarkSignedIn } from './use-session';
 
 export const CODE_LENGTH = 6;
 /** Time for the email to arrive before asking again. Identity limits codes per hour as well. */
@@ -22,17 +23,23 @@ function onlyDigits(text: string): string {
   return digits;
 }
 
-type CodeAnswer = 'confirmed' | 'code-sent' | keyof typeof MISTAKES;
+/** Who the code is for, and how long they want to stay signed in. */
+export type UnconfirmedAccount = Credentials & { keepSignedIn: boolean };
 
-function useCodeRequests({ email, password }: Credentials, onAnswer: (answer: CodeAnswer) => void) {
+type CodeAnswer = 'signed-in' | 'code-sent' | keyof typeof MISTAKES;
+
+function useCodeRequests(
+  { keepSignedIn, ...account }: UnconfirmedAccount,
+  onAnswer: (answer: CodeAnswer) => void,
+) {
   const confirmation = useMutation({
-    mutationFn: (code: string) => confirmEmail(API_URL, { email, password, code }),
+    mutationFn: (code: string) => sessions.confirmEmail({ ...account, keepSignedIn, code }),
     networkMode: 'always',
     onSuccess: onAnswer,
   });
   // Signing up again with the same details replaces the code.
   const renewal = useMutation({
-    mutationFn: () => signUp(API_URL, { email, password }),
+    mutationFn: () => signUp(API_URL, account),
     networkMode: 'always',
     onSuccess: onAnswer,
   });
@@ -40,15 +47,19 @@ function useCodeRequests({ email, password }: Credentials, onAnswer: (answer: Co
 }
 
 /** What was typed on the code screen, and what came of it. */
-export function useCodeForm(account: Credentials) {
+export function useCodeForm(account: UnconfirmedAccount) {
   const [code, setCode] = useState('');
   const [mistake, setMistake] = useState<string>();
   const [note, setNote] = useState(`We’ve emailed a 6-digit code to ${account.email}.`);
 
+  const markSignedIn = useMarkSignedIn();
   const resendWait = useCountdown(RESEND_WAIT_SECONDS);
 
   const { confirmation, renewal } = useCodeRequests(account, (answer) => {
-    if (answer === 'confirmed') return;
+    if (answer === 'signed-in') {
+      markSignedIn();
+      return;
+    }
     setCode('');
     if (answer === 'code-sent' || answer === 'new-code-sent') resendWait.restart();
     setMistake(answer === 'code-sent' ? undefined : MISTAKES[answer]);
@@ -81,14 +92,12 @@ export function useCodeForm(account: Credentials) {
     renewal.mutate();
   };
 
-  const isConfirmed = confirmation.data === 'confirmed';
   const isUnreachable = confirmation.isError || renewal.isError;
   return {
     code,
     note,
     mistake,
     isBusy,
-    isConfirmed,
     isUnreachable,
     changeCode,
     submit,

@@ -7,34 +7,47 @@ import { EntryProvider } from '../src/entry';
 import { useFontsReady } from '../src/ui/fonts';
 import { HeaderLogo } from '../src/ui/logo';
 import { colors } from '../src/ui/theme';
+import { useSession } from '../src/use-session';
 
 const queryClient = new QueryClient();
 
-// Keeps the launch screen until the fonts are ready.
+// Keeps the launch screen until there is something to show.
 void SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
-  const areFontsReady = useFontsReady();
-  useEffect(() => {
-    if (areFontsReady) SplashScreen.hide();
-  }, [areFontsReady]);
-  if (!areFontsReady) return null;
+const SCREEN_OPTIONS = {
+  headerTitle: HeaderLogo,
+  headerStyle: { backgroundColor: colors.background },
+  headerTintColor: colors.text,
+  headerShadowVisible: false,
+  contentStyle: { backgroundColor: colors.background },
+};
 
+/** Waits for the session too, so nobody who is signed in sees the sign-in screen flash by. */
+function Screens() {
+  const areFontsReady = useFontsReady();
+  const { isChecked, isSignedIn } = useSession();
+  const isReady = areFontsReady && isChecked;
+  useEffect(() => {
+    if (isReady) SplashScreen.hide();
+  }, [isReady]);
+  if (!isReady) return null;
+
+  return (
+    <Stack screenOptions={SCREEN_OPTIONS}>
+      <Stack.Screen name="index" options={{ title: 'CineZone', headerShown: false }} />
+      <Stack.Protected guard={!isSignedIn}>
+        <Stack.Screen name="sign-up" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <EntryProvider>
         <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerTitle: HeaderLogo,
-            headerStyle: { backgroundColor: colors.background },
-            headerTintColor: colors.text,
-            headerShadowVisible: false,
-            contentStyle: { backgroundColor: colors.background },
-          }}
-        >
-          <Stack.Screen name="index" options={{ title: 'CineZone', headerShown: false }} />
-        </Stack>
+        <Screens />
       </EntryProvider>
     </QueryClientProvider>
   );

@@ -4,6 +4,7 @@ import { EnterCode } from '../src/enter-code';
 import { useEntry } from '../src/entry';
 import { SignedIn } from '../src/signed-in';
 import { Button } from '../src/ui/button';
+import { Checkbox } from '../src/ui/checkbox';
 import { EmailField } from '../src/ui/email-field';
 import { useLaunchAnimation } from '../src/ui/launch-animation';
 import { StackedLogo } from '../src/ui/logo';
@@ -12,6 +13,7 @@ import { Screen } from '../src/ui/screen';
 import { ErrorMessage, Message, Title } from '../src/ui/text';
 import { TextLink } from '../src/ui/text-link';
 import { spacing } from '../src/ui/theme';
+import { useSession } from '../src/use-session';
 import { useSignIn } from '../src/use-sign-in';
 import { UNREACHABLE, useTrouble } from '../src/use-trouble';
 
@@ -42,6 +44,11 @@ function SignInFields({ form }: { form: Form }) {
         autoComplete="current-password"
         onSubmitEditing={form.submit}
       />
+      <Checkbox
+        label="Keep me signed in"
+        isChecked={form.keepSignedIn}
+        onChange={form.setKeepSignedIn}
+      />
       {trouble !== undefined && <ErrorMessage>{trouble}</ErrorMessage>}
       <Button label="Sign in" onPress={form.submit} isBusy={form.isPending} />
       <TextLink
@@ -54,14 +61,13 @@ function SignInFields({ form }: { form: Form }) {
   );
 }
 
-/** The first page until there are movies to show. */
-export default function SignInScreen() {
+function SignInScreen() {
   const form = useSignIn();
   const { logoRef, logo, content } = useLaunchAnimation();
 
-  if (form.result === 'signed-in') return <SignedIn />;
   if (form.result === 'code-sent') {
-    return <EnterCode email={form.email.trim()} password={form.password} />;
+    const { email, password, keepSignedIn } = form;
+    return <EnterCode email={email.trim()} password={password} keepSignedIn={keepSignedIn} />;
   }
 
   return (
@@ -74,6 +80,13 @@ export default function SignInScreen() {
       </Animated.View>
     </Screen>
   );
+}
+
+/** The first page until there are movies to show. Signing out starts with an empty form again. */
+export default function HomeScreen() {
+  const { isSignedIn } = useSession();
+  const screen = isSignedIn ? <SignedIn /> : <SignInScreen />;
+  return screen;
 }
 
 const styles = StyleSheet.create({

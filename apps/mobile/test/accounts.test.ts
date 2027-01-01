@@ -1,10 +1,4 @@
-import {
-  confirmEmail,
-  findSignInMistakes,
-  findSignUpMistakes,
-  signIn,
-  signUp,
-} from '../src/accounts';
+import { findSignInMistakes, findSignUpMistakes, signUp } from '../src/accounts';
 
 const API = 'http://gateway.test';
 const fetchMock = jest.spyOn(globalThis, 'fetch');
@@ -61,48 +55,10 @@ describe('signUp', () => {
   });
 });
 
-describe('signIn', () => {
-  const layla = { email: ' layla@example.com', password: 'short' };
-
-  it.each([
-    [200, {}, 'signed-in'],
-    [400, { code: 'NO_ACCOUNT' }, 'no-account'],
-    [400, { code: 'WRONG_PASSWORD' }, 'wrong-password'],
-    [400, { code: 'EMAIL_NOT_CONFIRMED' }, 'code-sent'],
-    [429, { code: 'TOO_MANY_CODES' }, 'too-many-codes'],
-  ])('reads a %i answer with %j', async (status, body, result) => {
-    answer(status, body);
-
-    expect(await signIn(API, layla)).toBe(result);
-  });
-
-  it('only needs a real email and any password', () => {
-    expect(findSignInMistakes(layla)).toEqual({});
-    expect(findSignInMistakes({ email: 'layla', password: '' })).toEqual({
-      email: 'Please enter a valid email address',
-      password: 'Please enter your password',
-    });
-  });
-});
-
-describe('confirmEmail', () => {
-  const confirmation = { email: 'layla@example.com', code: '042815', password: 'a-long-password' };
-
-  it.each([
-    [200, {}, 'confirmed'],
-    [400, { code: 'CODE_NOT_VALID' }, 'code-not-valid'],
-    [400, { code: 'NEW_CODE_SENT' }, 'new-code-sent'],
-    [400, { code: 'SIGN_UP_REPLACED' }, 'sign-up-replaced'],
-    [429, { code: 'TOO_MANY_CODES' }, 'too-many-codes'],
-  ])('reads a %i answer with %j', async (status, body, result) => {
-    answer(status, body);
-
-    expect(await confirmEmail(API, confirmation)).toBe(result);
-  });
-
-  it('does not call a code wrong when it could not be checked', async () => {
-    answer(503, { code: 'UNAVAILABLE' });
-
-    await expect(confirmEmail(API, confirmation)).rejects.toThrow('503');
+it('signing in only needs a real email and any password', () => {
+  expect(findSignInMistakes({ email: 'layla@example.com', password: 'short' })).toEqual({});
+  expect(findSignInMistakes({ email: 'layla', password: '' })).toEqual({
+    email: 'Please enter a valid email address',
+    password: 'Please enter your password',
   });
 });

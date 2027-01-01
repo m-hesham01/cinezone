@@ -2,5 +2,12 @@
 module.exports = {
   ...require('../../jest.preset.cjs'),
   transform: { '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/../../tsconfig.base.json' }] },
-  collectCoverageFrom: ['src/accounts.ts', 'src/fetch-health.ts', 'src/password.ts'],
+  collectCoverageFrom: [
+    'src/accounts.ts',
+    'src/fetch-health.ts',
+    'src/lock.ts',
+    'src/password.ts',
+    'src/send.ts',
+    'src/sessions.ts',
+  ],
 };

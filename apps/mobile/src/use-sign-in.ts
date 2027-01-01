@@ -1,9 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { useAccountForm } from './account-form';
-import { findSignInMistakes, signIn } from './accounts';
-import { API_URL } from './api-url';
+import { findSignInMistakes } from './accounts';
 import { useEntry } from './entry';
+import { sessions, useMarkSignedIn } from './use-session';
 
 const MISTAKES = {
   'wrong-password': 'Invalid email or password',
@@ -14,12 +15,15 @@ const MISTAKES = {
 export function useSignIn() {
   const router = useRouter();
   const { setRedirect } = useEntry();
+  const markSignedIn = useMarkSignedIn();
+  const [keepSignedIn, setKeepSignedIn] = useState(true);
   const form = useAccountForm(findSignInMistakes);
   const { email, password } = form;
   const attempt = useMutation({
-    mutationFn: () => signIn(API_URL, { email, password }),
+    mutationFn: () => sessions.signIn({ email, password, keepSignedIn }),
     networkMode: 'always',
     onSuccess: (result) => {
+      if (result === 'signed-in') markSignedIn();
       if (result !== 'no-account') return;
       setRedirect(result);
       router.push('/sign-up');
@@ -39,5 +43,15 @@ export function useSignIn() {
   const isRefused = result === 'wrong-password' || result === 'too-many-codes';
   const refusal = isRefused ? MISTAKES[result] : undefined;
   const { isPending, isError } = attempt;
-  return { ...form, result, refusal, isPending, isError, changePassword, submit };
+  return {
+    ...form,
+    result,
+    refusal,
+    isPending,
+    isError,
+    keepSignedIn,
+    setKeepSignedIn,
+    changePassword,
+    submit,
+  };
 }
