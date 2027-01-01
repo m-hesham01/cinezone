@@ -20,9 +20,11 @@ ENV EXPO_PUBLIC_API_URL=
 RUN pnpm --filter @cinezone/mobile run build && rm apps/mobile/dist/metadata.json
 
 FROM caddy:2.11-alpine
+LABEL org.opencontainers.image.source=https://github.com/m-hesham01/cinezone
 # CI passes the date, so a cached image still gets each day's security updates.
 ARG UPDATES_FROM
 RUN apk upgrade --no-cache
-COPY --from=caddy /caddy /usr/bin/caddy
+# --link: when a step above changes, reuse these layers instead of fetching the whole build stage.
+COPY --link --from=caddy /caddy /usr/bin/caddy
 COPY infra/Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /repo/apps/mobile/dist /srv
+COPY --link --from=build /repo/apps/mobile/dist /srv

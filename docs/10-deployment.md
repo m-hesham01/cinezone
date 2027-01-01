@@ -11,7 +11,7 @@ GitHub Actions runs the pipeline; only images built from a green main reach stag
 5. Start the whole stack with docker-compose and run the Cucumber acceptance suite and Playwright.
 6. CodeQL, dependency review, npm audit and gitleaks; a preview of the Expo web build. A nightly job runs an OWASP ZAP baseline scan against staging.
 
-**On merge to main:** push images to GitHub Container Registry tagged with the commit SHA, deploy to staging, run smoke tests and the acceptance suite against staging.
+**On merge to main:** build the images once, on ARM like the server, and test them; push those same images to GitHub Container Registry tagged with the commit SHA, deploy them to staging, run smoke tests and the acceptance suite against staging.
 
 **On a release tag:** promote the same images to production after a manual approval on the production environment, then run smoke tests. Rollback means redeploying the previous tag.
 
