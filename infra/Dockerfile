@@ -5,7 +5,7 @@
 # settings change. The filters leave out the mobile app and its dependencies.
 FROM node:22-alpine AS dependencies
 WORKDIR /repo
-COPY --parents package.json pnpm-lock.yaml pnpm-workspace.yaml packages/*/package.json services/*/package.json ./
+COPY --parents package.json pnpm-lock.yaml pnpm-workspace.yaml patches packages/*/package.json services/*/package.json ./
 RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
   && pnpm install --frozen-lockfile --ignore-scripts --filter cinezone --filter "./packages/*" --filter "./services/*"
 

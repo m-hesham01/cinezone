@@ -4,6 +4,7 @@
 !pnpm-workspace.yaml
 !tsconfig.base.json
 !packages
+!patches
 !services
 **/node_modules
 **/dist

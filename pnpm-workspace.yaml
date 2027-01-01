@@ -6,5 +6,18 @@ packages:
 
 # Install scripts are refused unless listed as true.
 allowBuilds:
+  '@confluentinc/kafka-javascript': true
   '@parcel/watcher': false
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
   esbuild: false
+
+# The Kafka client's installer uses tar 7, which has known vulnerabilities. Its maintainers have
+# merged support for tar 8 but not released it, so their fix is applied as a patch:
+# https://github.com/mapbox/node-pre-gyp/pull/1032. Remove both once it is released.
+overrides:
+  '@confluentinc/kafka-javascript>tar': 8.1.12
+  '@mapbox/node-pre-gyp>tar': 8.1.12
+patchedDependencies:
+  '@mapbox/node-pre-gyp@2.0.3': patches/@mapbox__node-pre-gyp@2.0.3.patch
