@@ -8,6 +8,7 @@ export const colors = {
   accent: '#ffb938',
   onAccent: '#2b1400',
   error: '#ff9d8f',
+  strength: { weak: '#ff6b5e', fair: '#ff9a3d', good: '#ffd84d', strong: '#5fd08a' },
 };
 
 export const spacing = { small: 8, medium: 16, large: 24, huge: 48 };

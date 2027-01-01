@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { isEasyToGuess, MIN_PASSWORD_LENGTH } from './password';
 
-// Identity checks these again. They are here so people see a mistake before sending it.
-const MIN_PASSWORD_LENGTH = 10;
+// Identity checks the lengths again. Easy passwords are only refused here (ADR 0007).
 const MAX_PASSWORD_LENGTH = 128;
 
 export const signUpSchema = z.object({
@@ -9,7 +9,8 @@ export const signUpSchema = z.object({
   password: z
     .string()
     .min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters`)
-    .max(MAX_PASSWORD_LENGTH, `Use at most ${MAX_PASSWORD_LENGTH} characters`),
+    .max(MAX_PASSWORD_LENGTH, `Use at most ${MAX_PASSWORD_LENGTH} characters`)
+    .refine((password) => !isEasyToGuess(password), 'Choose a password that is harder to guess'),
 });
 
 export type SignUp = z.infer<typeof signUpSchema>;

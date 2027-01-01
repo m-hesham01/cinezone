@@ -20,7 +20,7 @@ CineZone follows least-information disclosure and defense in depth: every layer 
 ### Controls
 
 - **Responses:** 404 for anything the caller isn’t allowed to see, identical to a real 404; 401 only for a missing or expired token. Sign-in says “Email or password is incorrect” either way, and sign-up and password reset answer the same whether or not the email exists, with a dummy hash so the timing matches.
-- **Passwords:** argon2id, which salts every hash; at least 10 characters; common and breached passwords refused using a bundled list.
+- **Passwords:** argon2id, which salts every hash; at least 10 characters; common and repetitive passwords refused in the app, using a bundled list ([ADR 0007](adr/0007-password-rules-in-the-app.md)).
 - **Tokens:** access tokens last 15 minutes and are signed with a private key; refresh tokens are random, stored hashed, rotated on every use, and reuse revokes the whole session. The app keeps them in secure storage on phones and in httpOnly cookies on web. Signing out revokes that session.
 - **Emailed links:** confirmation and reset tokens are random, stored hashed, short-lived and single-use. They are never logged or copied to the Messages screen, and a password reset revokes every session.
 - **Input:** strict zod schemas on every body, query and path parameter; request size limits; no raw query building. There’s no SQL in this project; anywhere SQL appears, queries are parameterised.

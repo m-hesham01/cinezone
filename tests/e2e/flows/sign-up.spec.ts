@@ -72,3 +72,25 @@ test('signing up can be tried again after losing the connection', async ({ page 
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByText(CHECK_YOUR_EMAIL)).toBeVisible();
 });
+
+test('the password feedback follows every key', async ({ page }) => {
+  await page.goto('/sign-up');
+  const password = page.getByLabel('Password');
+  const length = page.getByLabel('At least 10 characters: done');
+  const guess = page.getByLabel('Not too easy to guess: done');
+
+  await password.fill('password');
+  await expect(page.getByText('Weak')).toBeVisible();
+  await expect(length).toBeHidden();
+
+  await password.fill('password123');
+  await expect(length).toBeVisible();
+  await expect(guess).toBeHidden();
+
+  await password.fill('blue-seats');
+  await expect(page.getByText('Fair')).toBeVisible();
+  await expect(guess).toBeVisible();
+
+  await password.fill('blue-seats-and-popcorn');
+  await expect(page.getByText('Strong')).toBeVisible();
+});
