@@ -26,11 +26,11 @@ function setUp(account: User = layla, sent: 'sent' | 'too-many-codes' = 'sent') 
     startSession: new StartSession(
       { sign: async ({ id }) => `access token of ${id}` },
       { start },
-      7,
+      { forgottenAfterDays: 1, usedTokensKeptDays: 30 },
     ),
   });
-  const execute = (email: string, password: string) =>
-    signIn.execute({ email, password, correlationId: randomUUID() });
+  const execute = (email: string, password: string, keepSignedIn = true) =>
+    signIn.execute({ email, password, keepSignedIn, correlationId: randomUUID() });
   return { execute, start, sendNewCode };
 }
 
@@ -49,6 +49,16 @@ describe('SignIn', () => {
       event: { data: { kind: 'sign-in', actorId: layla.id } },
     });
     expect(JSON.stringify(outgoing)).not.toContain(layla.email);
+  });
+
+  it.each([
+    [true, null],
+    [false, expect.any(Date)],
+  ])('sets an end only when not asked to keep them signed in (%s)', async (keep, expiresAt) => {
+    const { execute, start } = setUp();
+
+    expect(await execute(layla.email, 'right', keep)).toMatchObject({ isRemembered: keep });
+    expect(start.mock.lastCall?.[0]).toMatchObject({ isRemembered: keep, expiresAt });
   });
 
   const waiting = { codeHash: 'hash', attemptsLeft: 5, expiresAt: new Date() };

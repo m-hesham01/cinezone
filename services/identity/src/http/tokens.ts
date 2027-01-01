@@ -7,6 +7,10 @@ export const refreshTokenIn = z.enum(['cookie', 'body']).meta({
   description: 'Browsers use a cookie that scripts can’t read. Phones keep it in secure storage.',
 });
 
+export const keepSignedIn = z.boolean().default(true).meta({
+  description: 'If not, the session ends after a day without use, or when the browser is closed.',
+});
+
 export const tokens = z.object({
   accessToken: z.string(),
   expiresInSeconds: z.int(),
@@ -15,15 +19,16 @@ export const tokens = z.object({
 
 export interface TokenLifetimes {
   accessTokenSeconds: number;
-  refreshTokenDays: number;
+  /** Browsers allow about 400 days at most. Each visit starts them again. */
+  cookieDays: number;
 }
 
 /** Answers with both tokens, and keeps the refresh token out of the body for browsers. */
 export function sendTokens(
   res: Response,
-  { accessToken, refreshToken }: SignedIn,
+  { accessToken, refreshToken, isRemembered }: SignedIn,
   place: z.infer<typeof refreshTokenIn>,
-  { accessTokenSeconds, refreshTokenDays }: TokenLifetimes,
+  { accessTokenSeconds, cookieDays }: TokenLifetimes,
 ): void {
   const answer = { accessToken, expiresInSeconds: accessTokenSeconds };
   res.set('Cache-Control', 'no-store');
@@ -31,6 +36,6 @@ export function sendTokens(
     res.json({ ...answer, refreshToken });
     return;
   }
-  setRefreshCookie(res, refreshToken, refreshTokenDays);
+  setRefreshCookie(res, refreshToken, isRemembered ? cookieDays : undefined);
   res.json(answer);
 }

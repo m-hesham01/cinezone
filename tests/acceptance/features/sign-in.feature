@@ -50,6 +50,19 @@ Feature: US-02 Sign in and stay signed in
     Then she gets a new access token, and a new cookie
 
   @inbox
+  Scenario: Staying signed in
+    Given Layla has an account with a confirmed email
+    When she signs in from a browser
+    Then the browser keeps her cookie after it is closed
+
+  @inbox
+  Scenario: Signing in on a shared computer
+    Given Layla has an account with a confirmed email
+    When she signs in from a browser without "Keep me signed in"
+    Then the browser forgets her cookie when it is closed
+    And it still does after her session is renewed
+
+  @inbox
   Scenario: Signing out ends the session
     Given Layla is signed in
     And she is signed in on another device

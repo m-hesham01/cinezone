@@ -14,6 +14,7 @@ interface Confirmation {
   email: string;
   code: string;
   password: string;
+  keepSignedIn: boolean;
   correlationId: string;
 }
 
@@ -53,7 +54,8 @@ export class ConfirmEmail {
     const isConfirmed = await users.confirmEmail(user.id, codeHash);
     if (!isConfirmed) return 'code-not-valid';
 
-    const signedIn = await startSession.execute(user, input.correlationId);
+    const { keepSignedIn: isRemembered, correlationId } = input;
+    const signedIn = await startSession.execute({ user, isRemembered, correlationId });
     return signedIn;
   }
 }

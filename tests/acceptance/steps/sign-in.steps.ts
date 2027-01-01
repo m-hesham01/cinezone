@@ -43,6 +43,12 @@ When('she signs in from a browser', async function (this: SignInWorld) {
   await signIn(this, this.email, VALID_PASSWORD, 'cookie');
 });
 
+When('she signs in from a browser without "Keep me signed in"', async function (this: SignInWorld) {
+  const choices = { refreshTokenIn: 'cookie', keepSignedIn: false };
+  const answer = await post('login', { email: this.email, password: VALID_PASSWORD, ...choices });
+  this.answers = [answer];
+});
+
 When('someone signs in with a wrong password for it', async function (this: SignInWorld) {
   await signIn(this, this.email, 'not-her-password');
 });
@@ -76,6 +82,27 @@ Then(
     );
   },
 );
+
+/** A cookie without an end date lasts until the browser is closed. */
+const END_DATE = /Max-Age|Expires/;
+
+Then('the browser keeps her cookie after it is closed', function (this: SignInWorld) {
+  assert.match(this.answers[0]?.cookie ?? '', END_DATE);
+});
+
+Then('the browser forgets her cookie when it is closed', function (this: SignInWorld) {
+  const { status, cookie } = this.answers[0] ?? {};
+  assert.equal(status, 200);
+  assert.match(cookie ?? '', /^refresh_token=/);
+  assert.doesNotMatch(cookie ?? '', END_DATE);
+});
+
+Then('it still does after her session is renewed', async function (this: SignInWorld) {
+  const sentBack = this.answers[0]?.cookie?.split(';')[0];
+  const { status, cookie } = await post('refresh', {}, sentBack);
+  assert.equal(status, 200);
+  assert.doesNotMatch(cookie ?? '', END_DATE);
+});
 
 function assertRefused({ answers }: SignInWorld, code: string): void {
   assert.equal(answers[0]?.status, 400);

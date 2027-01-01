@@ -7,7 +7,7 @@ import type { SignOut } from '../application/sign-out';
 import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MAX_TOKEN_LENGTH } from './limits';
 import { tooManyCodes } from './problems';
 import { clearRefreshCookie, readRefreshCookie } from './refresh-cookie';
-import { refreshTokenIn, sendTokens, tokens, type TokenLifetimes } from './tokens';
+import { keepSignedIn, refreshTokenIn, sendTokens, tokens, type TokenLifetimes } from './tokens';
 
 const noAccount = () =>
   new HttpProblem(400, 'NO_ACCOUNT', 'There is no account with this email yet. Sign up first.');
@@ -42,6 +42,7 @@ const login = defineRoute({
     email: z.email().max(MAX_EMAIL_LENGTH).meta({ example: 'layla@example.com' }),
     password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
     refreshTokenIn,
+    keepSignedIn,
   },
   answers: {
     200: {

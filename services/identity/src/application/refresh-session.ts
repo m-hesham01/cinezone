@@ -1,22 +1,34 @@
 import { AuditRecorded, createEvent, type OutgoingEvent } from '@cinezone/contracts';
 import { hashToken } from '../domain/one-time-token';
-import { createRefreshToken, type RefreshToken } from '../domain/refresh-token';
+import {
+  createRefreshToken,
+  daysFromNow,
+  findExpiry,
+  type RefreshToken,
+  type SessionRules,
+} from '../domain/refresh-token';
 import type { User } from '../domain/user';
 import type { AccessTokenSigner, SignedIn } from './start-session';
 
 interface Swap {
   presentedHash: string;
-  next: Pick<RefreshToken, 'tokenHash' | 'expiresAt'>;
+  nextHash: string;
+  /** When the next token expires, which depends on its session. */
+  findExpiry: (isRemembered: boolean) => Date | null;
+  /** Until when the presented token is kept, now that it is used. */
+  keepUsedUntil: Date;
   /** Saved when the token was used before. */
   reuseEvent: (userId: string) => OutgoingEvent;
 }
 
+export type SwappedSession = Pick<RefreshToken, 'userId' | 'isRemembered'>;
+
 export interface TokenSwapper {
   /**
-   * Swaps an unused token for the next one in its session, and answers whose it is. A used token
+   * Swaps an unused token for the next one in its session, and answers which session it is. A used token
    * means someone has a copy, and nobody can tell who, so it ends the whole session.
    */
-  swap(swap: Swap): Promise<string | null>;
+  swap(swap: Swap): Promise<SwappedSession | null>;
 }
 
 export interface UserFinder {
@@ -37,24 +49,28 @@ interface Refresh {
 export class RefreshSession {
   constructor(
     private readonly ports: RefreshPorts,
-    private readonly refreshTokenDays: number,
+    private readonly rules: SessionRules,
   ) {}
 
   /** Answers null for a used, expired or made-up token alike. */
   async execute({ refreshToken, correlationId }: Refresh): Promise<SignedIn | null> {
     const { users, accessTokens, sessions } = this.ports;
-    const { token, saved } = createRefreshToken(this.refreshTokenDays);
-    const userId = await sessions.swap({
+    const { token, tokenHash } = createRefreshToken();
+    const session = await sessions.swap({
       presentedHash: hashToken(refreshToken),
-      next: saved,
+      nextHash: tokenHash,
+      findExpiry: (isRemembered) => findExpiry(isRemembered, this.rules),
+      keepUsedUntil: daysFromNow(this.rules.usedTokensKeptDays),
       reuseEvent: (ownerId) => tokenReused(ownerId, correlationId),
     });
+    if (!session) return null;
+
     // Read again each time, so a changed role counts from the next refresh on.
-    const user = userId === null ? null : await users.findById(userId);
+    const user = await users.findById(session.userId);
     if (!user) return null;
 
     const accessToken = await accessTokens.sign(user);
-    return { accessToken, refreshToken: token };
+    return { accessToken, refreshToken: token, isRemembered: session.isRemembered };
   }
 }
 

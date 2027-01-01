@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { RefreshSession, type TokenSwapper } from '../src/application/refresh-session';
+import {
+  RefreshSession,
+  type SwappedSession,
+  type TokenSwapper,
+} from '../src/application/refresh-session';
 import { SignOut } from '../src/application/sign-out';
 import { hashToken } from '../src/domain/one-time-token';
+import { MS_PER_DAY } from '../src/domain/refresh-token';
 import type { User } from '../src/domain/user';
 
 const layla: User = {
@@ -13,9 +18,11 @@ const layla: User = {
   createdAt: new Date(),
 };
 
+const daysUntil = (date: Date | null) => ((date?.getTime() ?? 0) - Date.now()) / MS_PER_DAY;
+
 function setUp(ownerId: string | null) {
-  const swap = jest.fn<Promise<string | null>, Parameters<TokenSwapper['swap']>>(
-    async () => ownerId,
+  const swap = jest.fn<Promise<SwappedSession | null>, Parameters<TokenSwapper['swap']>>(
+    async () => (ownerId === null ? null : { userId: ownerId, isRemembered: false }),
   );
   const refreshSession = new RefreshSession(
     {
@@ -23,7 +30,7 @@ function setUp(ownerId: string | null) {
       accessTokens: { sign: async ({ id }) => `access token of ${id}` },
       sessions: { swap },
     },
-    7,
+    { forgottenAfterDays: 1, usedTokensKeptDays: 30 },
   );
   const refresh = () =>
     refreshSession.execute({ refreshToken: 'presented', correlationId: randomUUID() });
@@ -35,10 +42,16 @@ describe('RefreshSession', () => {
     const { refresh, swap } = setUp(layla.id);
     const refreshed = await refresh();
 
-    const [{ presentedHash, next }] = swap.mock.lastCall!;
+    const [{ presentedHash, nextHash, findExpiry, keepUsedUntil }] = swap.mock.lastCall!;
     expect(presentedHash).toBe(hashToken('presented'));
-    expect(next.tokenHash).toBe(hashToken(refreshed?.refreshToken ?? ''));
-    expect(refreshed?.accessToken).toBe(`access token of ${layla.id}`);
+    expect(nextHash).toBe(hashToken(refreshed?.refreshToken ?? ''));
+    expect(refreshed).toMatchObject({
+      accessToken: `access token of ${layla.id}`,
+      isRemembered: false,
+    });
+    expect(findExpiry(true)).toBeNull();
+    expect(daysUntil(findExpiry(false))).toBeCloseTo(1, 1);
+    expect(daysUntil(keepUsedUntil)).toBeCloseTo(30, 1);
   });
 
   it.each([

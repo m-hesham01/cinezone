@@ -1,7 +1,7 @@
 import type { OutgoingEvent } from '@cinezone/contracts';
 import { Outbox, type OutboxDocument } from '@cinezone/messaging';
 import { Schema, type Connection, type Model } from 'mongoose';
-import type { TokenSwapper } from '../application/refresh-session';
+import type { SwappedSession, TokenSwapper } from '../application/refresh-session';
 import type { SessionEnder } from '../application/sign-out';
 import type { SessionStore } from '../application/start-session';
 import type { RefreshToken } from '../domain/refresh-token';
@@ -12,8 +12,9 @@ const refreshTokenSchema = new Schema<RefreshTokenDocument>({
   _id: { type: String, required: true },
   sessionId: { type: String, required: true, index: true },
   userId: { type: String, required: true, index: true },
-  // MongoDB deletes each token by itself once it has expired.
-  expiresAt: { type: Date, required: true, expires: 0 },
+  isRemembered: { type: Boolean, default: false },
+  // MongoDB deletes each token by itself once it has expired, and leaves those without a date.
+  expiresAt: { type: Date, default: null, expires: 0 },
   usedAt: { type: Date, default: null },
 });
 
@@ -38,17 +39,19 @@ export class MongoSessionStore implements SessionStore, TokenSwapper, SessionEnd
     });
   }
 
-  async swap({ presentedHash, next, reuseEvent }: Parameters<TokenSwapper['swap']>[0]) {
+  async swap(swap: Parameters<TokenSwapper['swap']>[0]): Promise<SwappedSession | null> {
+    const { presentedHash, nextHash: _id, findExpiry, keepUsedUntil, reuseEvent } = swap;
     const now = new Date();
-    const userId = await this.connection.transaction(async (session) => {
+    const swappedSession = await this.connection.transaction(async (session) => {
       // One step, so of two uses at the same moment only one finds the token unused.
-      const unused = { _id: presentedHash, usedAt: null, expiresAt: { $gt: now } };
-      const swapped = await this.tokens.findOneAndUpdate(unused, { usedAt: now }, { session });
+      const unused = { _id: presentedHash, usedAt: null, expiresAt: { $not: { $lte: now } } };
+      const used = { usedAt: now, expiresAt: keepUsedUntil };
+      const swapped = await this.tokens.findOneAndUpdate(unused, used, { session });
       if (swapped) {
-        const { sessionId, userId: ownerId } = swapped;
-        const { tokenHash: _id, expiresAt } = next;
-        await this.tokens.create([{ _id, sessionId, userId: ownerId, expiresAt }], { session });
-        return ownerId;
+        const { sessionId, userId, isRemembered } = swapped;
+        const next = { _id, sessionId, userId, isRemembered, expiresAt: findExpiry(isRemembered) };
+        await this.tokens.create([next], { session });
+        return { userId, isRemembered };
       }
 
       const reused = await this.tokens.findOne(
@@ -64,7 +67,7 @@ export class MongoSessionStore implements SessionStore, TokenSwapper, SessionEnd
       }
       return null;
     });
-    return userId;
+    return swappedSession;
   }
 
   async end(tokenHash: string): Promise<void> {
