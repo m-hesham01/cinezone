@@ -9,7 +9,7 @@ const SAME_TIME_MS = 500;
 
 interface Answer {
   status: number;
-  body: { message?: string; code?: string };
+  body: { message?: string; code?: string; title?: string; instance?: string };
   durationMs: number;
 }
 
@@ -17,19 +17,23 @@ interface RegisterWorld {
   email: string;
   firstAnswer: Answer;
   answer: Answer;
+  token: string;
 }
 
-async function register(email: string, password: string): Promise<Answer> {
+async function post(path: string, input: object): Promise<Answer> {
   const startedAt = performance.now();
-  const response = await fetch(`${API_URL}/api/v1/auth/register`, {
+  const response = await fetch(`${API_URL}/api/v1/auth/${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(input),
   });
   const body = (await response.json()) as Answer['body'];
   const durationMs = performance.now() - startedAt;
   return { status: response.status, body, durationMs };
 }
+
+const register = (email: string, password: string) => post('register', { email, password });
+const openLink = (token: string) => post('confirm-email', { token });
 
 Given('no account exists for Layla', function (this: RegisterWorld) {
   this.email = `layla-${randomUUID()}@example.com`;
@@ -80,13 +84,14 @@ const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 const EMAIL_WAIT_MS = 15_000;
 
 /** Emails arrive a moment after the answer, so this keeps looking for a while. */
-async function waitForEmail(to: string, subject: string): Promise<string> {
+async function waitForEmail(to: string, subject: string, position = 1): Promise<string> {
   const query = new URLSearchParams({ query: `to:"${to}" subject:"${subject}"` });
   const deadline = Date.now() + EMAIL_WAIT_MS;
   while (Date.now() < deadline) {
     const search = await fetch(`${MAILPIT_URL}/api/v1/search?${query}`);
     const { messages } = (await search.json()) as { messages: { ID: string }[] };
-    const [email] = messages;
+    // The newest comes first, so this is the email that arrived in that position.
+    const email = messages.at(-position);
     if (email) {
       const response = await fetch(`${MAILPIT_URL}/api/v1/message/${email.ID}`);
       const { Text: text } = (await response.json()) as { Text: string };
@@ -114,3 +119,67 @@ Then(
     assert.doesNotMatch(text, /http/);
   },
 );
+
+const INBOX_STEP = { timeout: 2 * EMAIL_WAIT_MS + 5000 };
+
+async function readToken(email: string, position = 1): Promise<string> {
+  const text = await waitForEmail(email, 'Confirm your email', position);
+  const token = /\/confirm-email#([\w-]+)/.exec(text)?.[1];
+  assert.ok(token, 'the email has no confirmation link');
+  return token;
+}
+
+async function signUp(world: RegisterWorld): Promise<void> {
+  world.email = `layla-${randomUUID()}@example.com`;
+  await register(world.email, VALID_PASSWORD);
+  world.token = await readToken(world.email);
+}
+
+async function assertLikeMadeUp(token: string): Promise<void> {
+  const [answer, madeUp] = await Promise.all([openLink(token), openLink('made-up')]);
+  assert.equal(answer.status, 400);
+  // The instance is the request's own ID, so it always differs.
+  assert.deepEqual({ ...answer.body, instance: '' }, { ...madeUp.body, instance: '' });
+}
+
+Given('Layla has an unused confirmation link', INBOX_STEP, async function (this: RegisterWorld) {
+  await signUp(this);
+});
+
+Given('Layla has confirmed her account', INBOX_STEP, async function (this: RegisterWorld) {
+  await signUp(this);
+  await openLink(this.token);
+});
+
+When('she opens it', async function (this: RegisterWorld) {
+  this.answer = await openLink(this.token);
+});
+
+When('someone opens a made-up link', async function (this: RegisterWorld) {
+  this.answer = await openLink('made-up');
+});
+
+When(
+  'she registers again and opens the new link',
+  INBOX_STEP,
+  async function (this: RegisterWorld) {
+    await register(this.email, VALID_PASSWORD);
+    this.answer = await openLink(await readToken(this.email, 2));
+  },
+);
+
+Then('her email is confirmed', function (this: RegisterWorld) {
+  assert.equal(this.answer.status, 200);
+  assert.deepEqual(this.answer.body, { message: 'Your email is confirmed' });
+});
+
+Then(
+  /^opening the (?:same link again|first link) shows the same message as a made-up link$/,
+  async function (this: RegisterWorld) {
+    await assertLikeMadeUp(this.token);
+  },
+);
+
+Then('they see {string}', function (this: RegisterWorld, title: string) {
+  assert.equal(this.answer.body.title, title);
+});

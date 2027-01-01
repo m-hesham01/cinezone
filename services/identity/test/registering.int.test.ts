@@ -1,24 +1,37 @@
 import { randomUUID } from 'node:crypto';
 import { startMongo } from '@cinezone/testing';
 import { verify } from '@node-rs/argon2';
+import { ConfirmEmail } from '../src/application/confirm-email';
 import { RegisterUser } from '../src/application/register-user';
 import { Argon2PasswordHasher } from '../src/infrastructure/argon2-password-hasher';
 import { MongoUserStore } from '../src/infrastructure/mongo-user-store';
 
 let mongo: Awaited<ReturnType<typeof startMongo>>;
 let registerUser: RegisterUser;
+let confirmEmail: ConfirmEmail;
 
 const PASSWORD = 'a-long-password';
 const users = () => mongo.connection.collection('users');
 const outbox = () => mongo.connection.collection('outbox');
-const register = (email: string, correlationId = randomUUID()) =>
-  registerUser.execute({ email, password: PASSWORD, correlationId });
+const register = (email: string, correlationId = randomUUID(), password = PASSWORD) =>
+  registerUser.execute({ email, password, correlationId });
+const findUser = () => users().findOne({ email: 'layla@example.com' });
+
+/** The links emailed so far, oldest first. */
+async function sentTokens(): Promise<string[]> {
+  const events = await outbox()
+    .find({ 'event.data.link': { $exists: true } })
+    .toArray();
+  const tokens = events.map(({ event }) => event.data.link.split('#')[1]);
+  return tokens;
+}
 
 beforeAll(async () => {
   mongo = await startMongo();
   const store = new MongoUserStore(mongo.connection);
   await store.prepare();
   const settings = { appUrl: 'https://cinezone.test', confirmationHours: 24 };
+  confirmEmail = new ConfirmEmail(store);
   registerUser = new RegisterUser(store, new Argon2PasswordHasher(), settings);
 });
 
@@ -40,13 +53,52 @@ it('stores the password only as an argon2id hash', async () => {
   expect(JSON.stringify(user)).not.toContain(PASSWORD);
 });
 
+it('confirms an email once, even when its link is opened many times at once', async () => {
+  await register('layla@example.com');
+  const [token = ''] = await sentTokens();
+  const answers = await Promise.all(Array.from({ length: 5 }, () => confirmEmail.execute(token)));
+
+  expect(answers.filter(Boolean)).toHaveLength(1);
+  expect((await findUser())?.emailConfirmation).toBeNull();
+});
+
+it('refuses an expired link', async () => {
+  await register('layla@example.com');
+  const [token = ''] = await sentTokens();
+  const expired = { $set: { 'emailConfirmation.expiresAt': new Date(Date.now() - 1) } };
+  await users().updateOne({ email: 'layla@example.com' }, expired);
+
+  expect(await confirmEmail.execute(token)).toBe(false);
+});
+
+it('only accepts the newest link, which belongs to the newest password', async () => {
+  await register('layla@example.com', randomUUID(), 'password-of-a-stranger');
+  await register('layla@example.com');
+  const [oldToken = '', newToken = ''] = await sentTokens();
+
+  expect(await confirmEmail.execute(oldToken)).toBe(false);
+  expect(await confirmEmail.execute(newToken)).toBe(true);
+  expect(await verify((await findUser())?.passwordHash, PASSWORD)).toBe(true);
+});
+
+it('changes nothing when a confirmed email signs up again', async () => {
+  await register('layla@example.com');
+  const [token = ''] = await sentTokens();
+  await confirmEmail.execute(token);
+  const before = await findUser();
+  await register('layla@example.com', randomUUID(), 'password-of-a-stranger');
+
+  expect(await findUser()).toEqual(before);
+  expect(await sentTokens()).toHaveLength(1);
+});
+
 it('makes one account when the same email registers many times at once', async () => {
   await Promise.all(Array.from({ length: 8 }, () => register('layla@example.com')));
 
   const kinds = (await outbox().find().toArray()).map(({ event }) => event.data.kind ?? event.type);
-  const attempts = Array.from({ length: 7 }, () => 'sign-up-attempt');
+  const emails = Array.from({ length: 8 }, () => 'confirm-email');
   expect(await users().countDocuments()).toBe(1);
-  expect(kinds.sort()).toEqual(['UserRegistered', 'confirm-email', ...attempts]);
+  expect(kinds.sort()).toEqual(['UserRegistered', ...emails]);
 });
 
 it('keeps no account when its events cannot be saved', async () => {
