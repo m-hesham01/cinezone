@@ -14,6 +14,7 @@ import { RegisterUser } from './application/register-user';
 import { RefreshSession } from './application/refresh-session';
 import { SignIn } from './application/sign-in';
 import { SignOut } from './application/sign-out';
+import { StartSession } from './application/start-session';
 import { loadConfig, type Config } from './config';
 import { createApp } from './http/app';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher';
@@ -34,7 +35,6 @@ async function start(config: Config): Promise<void> {
     appUrl: config.APP_URL,
     confirmationHours: config.CONFIRMATION_LINK_HOURS,
   });
-  const confirmEmail = new ConfirmEmail(users);
   const sessionUseCases = await createSessionUseCases(config, { connection, users, passwords });
   const database = connection.getClient().db();
   const health = {
@@ -45,10 +45,11 @@ async function start(config: Config): Promise<void> {
     logger,
     health,
     registerUser,
-    confirmEmail,
     ...sessionUseCases,
-    accessTokenSeconds: config.ACCESS_TOKEN_SECONDS,
-    refreshTokenDays: config.REFRESH_TOKEN_DAYS,
+    lifetimes: {
+      accessTokenSeconds: config.ACCESS_TOKEN_SECONDS,
+      refreshTokenDays: config.REFRESH_TOKEN_DAYS,
+    },
   });
   const close = async () => {
     await stopPublishing();
@@ -73,16 +74,15 @@ async function createSessionUseCases(config: Config, parts: SessionParts) {
     : createTemporaryKey();
   const accessTokens = new JwtSigner(key, config.ACCESS_TOKEN_SECONDS);
   const decoyHash = await passwords.hash(randomUUID());
-  const signIn = new SignIn(
-    { accounts: users, passwords, accessTokens, sessions },
-    { refreshTokenDays: config.REFRESH_TOKEN_DAYS, decoyHash },
-  );
+  const startSession = new StartSession(accessTokens, sessions, config.REFRESH_TOKEN_DAYS);
+  const signIn = new SignIn({ accounts: users, passwords, startSession }, decoyHash);
+  const confirmEmail = new ConfirmEmail(users, passwords, startSession);
   const refreshSession = new RefreshSession(
     { users, accessTokens, sessions },
     config.REFRESH_TOKEN_DAYS,
   );
   const signOut = new SignOut(sessions);
-  return { signIn, refreshSession, signOut };
+  return { signIn, confirmEmail, refreshSession, signOut };
 }
 
 /** Sends what the outbox holds to Kafka. Returns how to stop it. */

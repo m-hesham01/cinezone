@@ -26,15 +26,15 @@ Feature: US-01 Register
   @inbox
   Scenario: The confirmation link works once
     Given Layla has an unused confirmation link
-    When she opens it
-    Then her email is confirmed
+    When she opens it and enters her password
+    Then her email is confirmed and she is signed in
     And opening the same link again shows the same message as a made-up link
 
   @inbox
   Scenario: Signing up again sends a new link, and the old one stops working
     Given Layla has an unused confirmation link
     When she registers again and opens the new link
-    Then her email is confirmed
+    Then her email is confirmed and she is signed in
     And opening the first link shows the same message as a made-up link
 
   Scenario: A made-up link gives nothing away

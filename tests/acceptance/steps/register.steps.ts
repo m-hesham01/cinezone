@@ -3,6 +3,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import {
   newEmail,
   openLink,
+  post,
   register,
   SAME_TIME_MS,
   VALID_PASSWORD,
@@ -102,7 +103,7 @@ Given('Layla has confirmed her account', INBOX_STEP, async function (this: Regis
   await openLink(this.token);
 });
 
-When('she opens it', async function (this: RegisterWorld) {
+When('she opens it and enters her password', async function (this: RegisterWorld) {
   this.answer = await openLink(this.token);
 });
 
@@ -119,9 +120,10 @@ When(
   },
 );
 
-Then('her email is confirmed', function (this: RegisterWorld) {
+Then('her email is confirmed and she is signed in', function (this: RegisterWorld) {
   assert.equal(this.answer.status, 200);
-  assert.deepEqual(this.answer.body, { message: 'Your email is confirmed' });
+  assert.ok(this.answer.body.accessToken);
+  assert.ok(this.answer.body.refreshToken);
 });
 
 Then(
@@ -133,4 +135,31 @@ Then(
 
 Then('they see {string}', function (this: RegisterWorld, title: string) {
   assert.equal(this.answer.body.title, title);
+});
+
+const STRANGERS_PASSWORD = 'password-of-a-stranger';
+
+Given(
+  'someone signed up again with her email before she confirmed it',
+  INBOX_STEP,
+  async function (this: RegisterWorld) {
+    await register(this.email, STRANGERS_PASSWORD);
+    this.token = await readToken(this.email, 2);
+  },
+);
+
+When('she opens the newest link and enters her own password', async function (this: RegisterWorld) {
+  this.answer = await openLink(this.token);
+});
+
+Then("the email isn't confirmed", function (this: RegisterWorld) {
+  assert.equal(this.answer.status, 400);
+  assert.equal(this.answer.body.code, 'WRONG_PASSWORD');
+});
+
+Then('nobody can sign in with either password', async function (this: RegisterWorld) {
+  for (const password of [VALID_PASSWORD, STRANGERS_PASSWORD]) {
+    const answer = await post('login', { email: this.email, password, refreshTokenIn: 'body' });
+    assert.equal(answer.body.code, 'SIGN_IN_FAILED');
+  }
 });

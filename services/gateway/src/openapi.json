@@ -156,28 +156,37 @@
         "tags": [
           "Accounts"
         ],
-        "summary": "Confirm an email with the token from its link",
+        "summary": "Confirm an email with the token from its link, and sign in",
         "responses": {
           "200": {
-            "description": "The email is confirmed.",
+            "description": "The email is confirmed and its owner signed in.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "message": {
+                    "accessToken": {
+                      "type": "string"
+                    },
+                    "expiresInSeconds": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "refreshToken": {
                       "type": "string"
                     }
                   },
                   "required": [
-                    "message"
+                    "accessToken",
+                    "expiresInSeconds"
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "`INVALID_REQUEST`: The request is not valid.\n\n`LINK_NOT_VALID`: This link has expired or was already used.",
+            "description": "`INVALID_REQUEST`: The request is not valid.\n\n`LINK_NOT_VALID`: This link has expired or was already used.\n\n`WRONG_PASSWORD`: That isn’t the password this account was made with.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -218,10 +227,25 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 128
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "refreshTokenIn": {
+                    "type": "string",
+                    "enum": [
+                      "cookie",
+                      "body"
+                    ],
+                    "description": "Browsers use a cookie that scripts can’t read. Phones keep it in secure storage."
                   }
                 },
                 "required": [
-                  "token"
+                  "token",
+                  "password",
+                  "refreshTokenIn"
                 ],
                 "additionalProperties": false
               }

@@ -15,4 +15,5 @@ Someone who loses their confirmation email will sign up again, and needs a new l
 ## Consequences
 
 - Someone can cancel another person's pending link by signing up with their address, and the owner would then hold a link tied to a stranger's password. They would have to do so between the owner's sign-up and their click. Rate limits (EN-04) make this harder, and a password reset (US-30) takes the account back.
+- Since US-02, confirming also takes the password. A stranger's sign-up can still replace the owner's link, but the owner's own password won't match it, so the account is never confirmed with a stranger's password. The owner is told to sign up again.
 - Nobody can confirm an address without reading its inbox.

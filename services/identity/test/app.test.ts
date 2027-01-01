@@ -7,7 +7,12 @@ import type { SignOut } from '../src/application/sign-out';
 import { createApp } from '../src/http/app';
 
 const execute = jest.fn(async () => {});
-const confirm = jest.fn(async (token: string) => token === 'unused');
+const confirm = jest.fn(async ({ token, password }: { token: string; password: string }) => {
+  if (token !== 'unused') return 'link-not-valid';
+  return password === 'right'
+    ? { accessToken: 'access', refreshToken: 'refresh' }
+    : 'wrong-password';
+});
 const signIn = jest.fn(async ({ password }: { password: string }) =>
   password === 'right' ? { accessToken: 'access', refreshToken: 'refresh' } : null,
 );
@@ -23,8 +28,7 @@ const app = createApp({
   signIn: { execute: signIn } as unknown as SignIn,
   refreshSession: { execute: refresh } as unknown as RefreshSession,
   signOut: { execute: signOut } as unknown as SignOut,
-  accessTokenSeconds: 900,
-  refreshTokenDays: 7,
+  lifetimes: { accessTokenSeconds: 900, refreshTokenDays: 7 },
 });
 const valid = { email: 'layla@example.com', password: 'a-long-password' };
 
@@ -65,26 +69,41 @@ describe('POST /auth/register', () => {
 });
 
 describe('POST /auth/confirm-email', () => {
-  const open = (body: object) => request(app).post('/auth/confirm-email').send(body);
+  const open = (input: object) =>
+    request(app)
+      .post('/auth/confirm-email')
+      .send({ token: 'unused', password: 'right', refreshTokenIn: 'cookie', ...input });
 
-  it('confirms an unused link, and answers any other with the same problem', async () => {
-    const confirmed = await open({ token: 'unused' });
-    const refused = await open({ token: 'used' });
+  it('signs in whoever has both the link and the password', async () => {
+    const response = await open({});
 
-    expect(confirmed.status).toBe(200);
-    expect(refused.status).toBe(400);
-    expect(refused.body).toMatchObject({ code: 'LINK_NOT_VALID' });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ accessToken: 'access', expiresInSeconds: 900 });
+    expect(response.headers['set-cookie']).toEqual([expect.stringMatching(/^refresh_token=/)]);
   });
 
-  it.each([[{}], [{ token: { $ne: null } }], [{ token: 'x'.repeat(129) }]])(
-    'refuses %j without looking it up',
-    async (body) => {
-      const response = await open(body);
+  it.each([
+    [{ token: 'used' }, 'LINK_NOT_VALID'],
+    [{ password: 'wrong' }, 'WRONG_PASSWORD'],
+  ])('signs nobody in with %j', async (input, code) => {
+    const response = await open(input);
 
-      expect(response.status).toBe(400);
-      expect(confirm).not.toHaveBeenCalled();
-    },
-  );
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ code });
+    expect(response.headers).not.toHaveProperty('set-cookie');
+  });
+
+  it.each([
+    { token: undefined },
+    { token: { $ne: null } },
+    { token: 'x'.repeat(129) },
+    { password: undefined },
+  ])('refuses %j without looking it up', async (input) => {
+    const response = await open(input);
+
+    expect(response.status).toBe(400);
+    expect(confirm).not.toHaveBeenCalled();
+  });
 });
 
 describe('POST /auth/login', () => {

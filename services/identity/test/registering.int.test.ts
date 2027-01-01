@@ -3,7 +3,9 @@ import { startMongo } from '@cinezone/testing';
 import { verify } from '@node-rs/argon2';
 import { ConfirmEmail } from '../src/application/confirm-email';
 import { RegisterUser } from '../src/application/register-user';
+import { StartSession } from '../src/application/start-session';
 import { Argon2PasswordHasher } from '../src/infrastructure/argon2-password-hasher';
+import { MongoSessionStore } from '../src/infrastructure/mongo-session-store';
 import { MongoUserStore } from '../src/infrastructure/mongo-user-store';
 
 let mongo: Awaited<ReturnType<typeof startMongo>>;
@@ -15,6 +17,9 @@ const users = () => mongo.connection.collection('users');
 const outbox = () => mongo.connection.collection('outbox');
 const register = (email: string, correlationId = randomUUID(), password = PASSWORD) =>
   registerUser.execute({ email, password, correlationId });
+const confirm = (token: string, password = PASSWORD) =>
+  confirmEmail.execute({ token, password, correlationId: randomUUID() });
+const SIGNED_IN = { accessToken: 'access token', refreshToken: expect.any(String) };
 const findUser = () => users().findOne({ email: 'layla@example.com' });
 
 /** The links emailed so far, oldest first. */
@@ -31,8 +36,12 @@ beforeAll(async () => {
   const store = new MongoUserStore(mongo.connection);
   await store.prepare();
   const settings = { appUrl: 'https://cinezone.test', confirmationHours: 24 };
-  confirmEmail = new ConfirmEmail(store);
-  registerUser = new RegisterUser(store, new Argon2PasswordHasher(), settings);
+  const sessions = new MongoSessionStore(mongo.connection);
+  await sessions.prepare();
+  const passwords = new Argon2PasswordHasher();
+  const startSession = new StartSession({ sign: async () => 'access token' }, sessions, 7);
+  confirmEmail = new ConfirmEmail(store, passwords, startSession);
+  registerUser = new RegisterUser(store, passwords, settings);
 });
 
 afterAll(async () => {
@@ -56,9 +65,9 @@ it('stores the password only as an argon2id hash', async () => {
 it('confirms an email once, even when its link is opened many times at once', async () => {
   await register('layla@example.com');
   const [token = ''] = await sentTokens();
-  const answers = await Promise.all(Array.from({ length: 5 }, () => confirmEmail.execute(token)));
+  const answers = await Promise.all(Array.from({ length: 5 }, () => confirm(token)));
 
-  expect(answers.filter(Boolean)).toHaveLength(1);
+  expect(answers.filter((answer) => answer !== 'link-not-valid')).toEqual([SIGNED_IN]);
   expect((await findUser())?.emailConfirmation).toBeNull();
 });
 
@@ -68,7 +77,7 @@ it('refuses an expired link', async () => {
   const expired = { $set: { 'emailConfirmation.expiresAt': new Date(Date.now() - 1) } };
   await users().updateOne({ email: 'layla@example.com' }, expired);
 
-  expect(await confirmEmail.execute(token)).toBe(false);
+  expect(await confirm(token)).toBe('link-not-valid');
 });
 
 it('only accepts the newest link, which belongs to the newest password', async () => {
@@ -76,15 +85,24 @@ it('only accepts the newest link, which belongs to the newest password', async (
   await register('layla@example.com');
   const [oldToken = '', newToken = ''] = await sentTokens();
 
-  expect(await confirmEmail.execute(oldToken)).toBe(false);
-  expect(await confirmEmail.execute(newToken)).toBe(true);
+  expect(await confirm(oldToken)).toBe('link-not-valid');
+  expect(await confirm(newToken)).toEqual(SIGNED_IN);
   expect(await verify((await findUser())?.passwordHash, PASSWORD)).toBe(true);
+});
+
+it("never confirms a stranger's password, and lets a typo be corrected", async () => {
+  await register('layla@example.com', randomUUID(), 'password-of-a-stranger');
+  const [token = ''] = await sentTokens();
+
+  expect(await confirm(token)).toBe('wrong-password');
+  expect((await findUser())?.emailConfirmation).not.toBeNull();
+  expect(await confirm(token, 'password-of-a-stranger')).toEqual(SIGNED_IN);
 });
 
 it('changes nothing when a confirmed email signs up again', async () => {
   await register('layla@example.com');
   const [token = ''] = await sentTokens();
-  await confirmEmail.execute(token);
+  await confirm(token);
   const before = await findUser();
   await register('layla@example.com', randomUUID(), 'password-of-a-stranger');
 

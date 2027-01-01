@@ -15,6 +15,11 @@ async function signUp(page: Page, email: string, password: string): Promise<void
   await page.getByRole('button', { name: 'Create account' }).click();
 }
 
+async function confirm(page: Page, password: string): Promise<void> {
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Confirm email' }).click();
+}
+
 /** The path and token of the emailed link, or nothing while the email is on its way. */
 async function findLink(email: string): Promise<string | undefined> {
   const found = await fetch(`${INBOX_URL}/api/v1/search?query=to:${email}`);
@@ -28,7 +33,7 @@ async function findLink(email: string): Promise<string | undefined> {
   return link;
 }
 
-test('Layla signs up, opens the emailed link, and it works once', async ({ page }) => {
+test('Layla signs up, confirms with her password, and the link works once', async ({ page }) => {
   const email = `layla-${randomUUID()}@example.com`;
   await signUp(page, email, PASSWORD);
   await expect(page.getByText(CHECK_YOUR_EMAIL)).toBeVisible();
@@ -36,9 +41,17 @@ test('Layla signs up, opens the emailed link, and it works once', async ({ page 
   await expect.poll(() => findLink(email), { timeout: 15_000 }).toBeDefined();
   const link = (await findLink(email)) ?? '';
   await page.goto(link);
+  await page.getByRole('button', { name: 'Confirm email' }).click();
+  await expect(page.getByText('Please enter your password')).toBeVisible();
+
+  await confirm(page, 'not-her-password');
+  await expect(page.getByText('That isn’t the password this account was made with')).toBeVisible();
+
+  await confirm(page, PASSWORD);
   await expect(page.getByText('Your email is confirmed')).toBeVisible();
 
   await page.reload();
+  await confirm(page, PASSWORD);
   await expect(page.getByText(LINK_NOT_VALID)).toBeVisible();
 });
 

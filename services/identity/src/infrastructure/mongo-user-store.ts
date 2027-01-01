@@ -1,6 +1,6 @@
 import type { OutgoingEvent } from '@cinezone/contracts';
 import { Outbox, type OutboxDocument } from '@cinezone/messaging';
-import { Schema, type Connection, type Model } from 'mongoose';
+import { Schema, type Connection, type Model, type QueryFilter } from 'mongoose';
 import type { ConfirmationStore } from '../application/confirm-email';
 import type { UserStore } from '../application/register-user';
 import type { UserFinder } from '../application/refresh-session';
@@ -85,7 +85,7 @@ export class MongoUserStore implements UserStore, ConfirmationStore, AccountFind
     return user;
   }
 
-  private async findOne(filter: { _id: string } | { email: string }): Promise<User | null> {
+  private async findOne(filter: QueryFilter<UserDocument>): Promise<User | null> {
     const document = await this.users.findOne(filter).lean();
     if (!document) return null;
 
@@ -93,15 +93,24 @@ export class MongoUserStore implements UserStore, ConfirmationStore, AccountFind
     return { id: _id, ...account };
   }
 
+  async findByConfirmation(tokenHash: string, now: Date): Promise<User | null> {
+    const user = await this.findOne(unusedLink(tokenHash, now));
+    return user;
+  }
+
   async confirmEmail(tokenHash: string, now: Date): Promise<boolean> {
-    const { modifiedCount } = await this.users.updateOne(
-      {
-        'emailConfirmation.tokenHash': tokenHash,
-        'emailConfirmation.expiresAt': { $gt: now },
-      },
-      { $set: { emailConfirmation: null } },
-    );
+    const { modifiedCount } = await this.users.updateOne(unusedLink(tokenHash, now), {
+      $set: { emailConfirmation: null },
+    });
     const isConfirmed = modifiedCount === 1;
     return isConfirmed;
   }
+}
+
+function unusedLink(tokenHash: string, now: Date) {
+  const filter = {
+    'emailConfirmation.tokenHash': tokenHash,
+    'emailConfirmation.expiresAt': { $gt: now },
+  };
+  return filter;
 }

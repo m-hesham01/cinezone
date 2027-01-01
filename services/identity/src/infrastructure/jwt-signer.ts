@@ -1,6 +1,6 @@
 import { createPrivateKey, generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { SignJWT } from 'jose';
-import type { AccessTokenSigner } from '../application/sign-in';
+import type { AccessTokenSigner } from '../application/start-session';
 import type { User } from '../domain/user';
 
 const ALGORITHM = 'EdDSA';

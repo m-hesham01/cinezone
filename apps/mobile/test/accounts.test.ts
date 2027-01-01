@@ -42,18 +42,21 @@ describe('signUp', () => {
 });
 
 describe('confirmEmail', () => {
+  const confirmation = { token: 'token', password: 'a-long-password' };
+
   it.each([
-    [200, {}, true],
-    [400, { code: 'LINK_NOT_VALID' }, false],
-  ])('reads a %i answer', async (status, body, isConfirmed) => {
+    [200, {}, 'confirmed'],
+    [400, { code: 'LINK_NOT_VALID' }, 'link-not-valid'],
+    [400, { code: 'WRONG_PASSWORD' }, 'wrong-password'],
+  ])('reads a %i answer', async (status, body, result) => {
     answer(status, body);
 
-    expect(await confirmEmail(API, 'token')).toBe(isConfirmed);
+    expect(await confirmEmail(API, confirmation)).toBe(result);
   });
 
   it('does not call a link invalid when it could not be checked', async () => {
     answer(503, { code: 'UNAVAILABLE' });
 
-    await expect(confirmEmail(API, 'token')).rejects.toThrow('503');
+    await expect(confirmEmail(API, confirmation)).rejects.toThrow('503');
   });
 });

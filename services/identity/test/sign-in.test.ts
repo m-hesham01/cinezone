@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { OutgoingEvent } from '@cinezone/contracts';
 import { SignIn } from '../src/application/sign-in';
+import { StartSession } from '../src/application/start-session';
 import { hashToken } from '../src/domain/one-time-token';
 import type { RefreshToken } from '../src/domain/refresh-token';
 import type { User } from '../src/domain/user';
@@ -22,10 +23,13 @@ function setUp(account: User = layla) {
     {
       accounts: { findByEmail: async (email) => (email === account.email ? account : null) },
       passwords: { verify },
-      accessTokens: { sign: async ({ id }) => `access token of ${id}` },
-      sessions: { start },
+      startSession: new StartSession(
+        { sign: async ({ id }) => `access token of ${id}` },
+        { start },
+        7,
+      ),
     },
-    { refreshTokenDays: 7, decoyHash: DECOY },
+    DECOY,
   );
   const execute = (email: string, password: string) =>
     signIn.execute({ email, password, correlationId: randomUUID() });

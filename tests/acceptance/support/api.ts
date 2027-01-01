@@ -33,6 +33,7 @@ export async function post(path: string, input: object, cookie?: string): Promis
 }
 
 export const register = (email: string, password: string) => post('register', { email, password });
-export const openLink = (token: string) => post('confirm-email', { token });
+export const openLink = (token: string, password = VALID_PASSWORD) =>
+  post('confirm-email', { token, password, refreshTokenIn: 'body' });
 
 export const newEmail = () => `layla-${randomUUID()}@example.com`;

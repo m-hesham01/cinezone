@@ -1,23 +1,18 @@
 import { addRoute, defineRoute, HttpProblem } from '@cinezone/http';
-import { Router, type Response } from 'express';
+import { Router } from 'express';
 import { z } from 'zod';
 import type { RefreshSession } from '../application/refresh-session';
-import type { SignedIn, SignIn } from '../application/sign-in';
+import type { SignIn } from '../application/sign-in';
 import type { SignOut } from '../application/sign-out';
 import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MAX_TOKEN_LENGTH } from './limits';
-import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './refresh-cookie';
+import { clearRefreshCookie, readRefreshCookie } from './refresh-cookie';
+import { refreshTokenIn, sendTokens, tokens, type TokenLifetimes } from './tokens';
 
 /** The same whatever was wrong, so nobody learns which emails have an account. */
 const signInFailed = () => new HttpProblem(400, 'SIGN_IN_FAILED', 'Email or password is incorrect');
 
 /** The same for a used, expired or made-up token. */
 const sessionEnded = () => new HttpProblem(401, 'SESSION_ENDED', 'Please sign in again.');
-
-const tokens = z.object({
-  accessToken: z.string(),
-  expiresInSeconds: z.int(),
-  refreshToken: z.string().optional(),
-});
 
 const presentedToken = {
   refreshToken: z.string().min(1).max(MAX_TOKEN_LENGTH).optional().meta({
@@ -33,10 +28,7 @@ const login = defineRoute({
   body: {
     email: z.email().max(MAX_EMAIL_LENGTH).meta({ example: 'layla@example.com' }),
     password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
-    refreshTokenIn: z.enum(['cookie', 'body']).meta({
-      description:
-        'Browsers use a cookie that scripts can’t read. Phones keep it in secure storage.',
-    }),
+    refreshTokenIn,
   },
   answers: {
     200: {
@@ -83,31 +75,18 @@ export interface SessionDependencies {
   signIn: SignIn;
   refreshSession: RefreshSession;
   signOut: SignOut;
-  accessTokenSeconds: number;
-  refreshTokenDays: number;
+  lifetimes: TokenLifetimes;
 }
 
 export function createSessionRoutes(dependencies: SessionDependencies): Router {
-  const { signIn, refreshSession, signOut, accessTokenSeconds, refreshTokenDays } = dependencies;
+  const { signIn, refreshSession, signOut, lifetimes } = dependencies;
   const routes = Router();
 
-  const sendTokens = (res: Response, signedIn: SignedIn, refreshTokenIn: 'cookie' | 'body') => {
-    const { accessToken, refreshToken } = signedIn;
-    const answer = { accessToken, expiresInSeconds: accessTokenSeconds };
-    res.set('Cache-Control', 'no-store');
-    if (refreshTokenIn === 'body') {
-      res.json({ ...answer, refreshToken });
-      return;
-    }
-    setRefreshCookie(res, refreshToken, refreshTokenDays);
-    res.json(answer);
-  };
-
-  addRoute(routes, login, async ({ refreshTokenIn, ...credentials }, res) => {
+  addRoute(routes, login, async ({ refreshTokenIn: place, ...credentials }, res) => {
     const correlationId: string = res.locals.requestId;
     const signedIn = await signIn.execute({ ...credentials, correlationId });
     if (!signedIn) throw signInFailed();
-    sendTokens(res, signedIn, refreshTokenIn);
+    sendTokens(res, signedIn, place, lifetimes);
   });
 
   addRoute(routes, refresh, async (body, res) => {
@@ -121,7 +100,7 @@ export function createSessionRoutes(dependencies: SessionDependencies): Router {
       throw sessionEnded();
     }
     // Answered the way it was asked, so a browser's token never reaches its scripts.
-    sendTokens(res, refreshed, body.refreshToken ? 'body' : 'cookie');
+    sendTokens(res, refreshed, body.refreshToken ? 'body' : 'cookie', lifetimes);
   });
 
   addRoute(routes, logout, async (body, res) => {

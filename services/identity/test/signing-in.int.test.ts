@@ -4,6 +4,7 @@ import { jwtVerify } from 'jose';
 import { RefreshSession } from '../src/application/refresh-session';
 import { SignIn } from '../src/application/sign-in';
 import { SignOut } from '../src/application/sign-out';
+import { StartSession } from '../src/application/start-session';
 import { hashToken } from '../src/domain/one-time-token';
 import { Argon2PasswordHasher } from '../src/infrastructure/argon2-password-hasher';
 import { createTemporaryKey, JwtSigner, readSigningKey } from '../src/infrastructure/jwt-signer';
@@ -39,10 +40,8 @@ beforeAll(async () => {
   const accessTokens = new JwtSigner(key, 900);
   refreshSession = new RefreshSession({ users: accounts, accessTokens, sessions }, 7);
   signOut = new SignOut(sessions);
-  signIn = new SignIn(
-    { accounts, passwords, accessTokens, sessions },
-    { refreshTokenDays: 7, decoyHash: await passwords.hash('nobody') },
-  );
+  const startSession = new StartSession(accessTokens, sessions, 7);
+  signIn = new SignIn({ accounts, passwords, startSession }, await passwords.hash('nobody'));
 });
 
 afterAll(async () => {

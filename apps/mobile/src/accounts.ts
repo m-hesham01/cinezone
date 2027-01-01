@@ -16,7 +16,12 @@ export const signUpSchema = z.object({
 export type SignUp = z.infer<typeof signUpSchema>;
 export type SignUpErrors = Partial<Record<keyof SignUp, string>>;
 
-const LINK_NOT_VALID = 'LINK_NOT_VALID';
+export type ConfirmationResult = 'confirmed' | 'link-not-valid' | 'wrong-password';
+
+const REFUSALS: Partial<Record<string, ConfirmationResult>> = {
+  LINK_NOT_VALID: 'link-not-valid',
+  WRONG_PASSWORD: 'wrong-password',
+};
 const problemSchema = z.object({ code: z.string() });
 
 /** The first mistake in each field. Empty when there are none. */
@@ -45,12 +50,22 @@ export async function signUp(apiUrl: string, input: SignUp): Promise<void> {
   if (!response.ok) throw new Error(`Signing up answered ${response.status}`);
 }
 
-/** False when the link was used, has expired or never existed. Throws when it couldn't be checked. */
-export async function confirmEmail(apiUrl: string, token: string): Promise<boolean> {
-  const response = await post(`${apiUrl}/api/v1/auth/confirm-email`, { token });
-  if (response.ok) return true;
+interface Confirmation {
+  token: string;
+  password: string;
+}
+
+/** A link that was used, has expired or never existed is not valid. Throws if it can't be checked. */
+export async function confirmEmail(
+  apiUrl: string,
+  confirmation: Confirmation,
+): Promise<ConfirmationResult> {
+  const body = { ...confirmation, refreshTokenIn: 'cookie' };
+  const response = await post(`${apiUrl}/api/v1/auth/confirm-email`, body);
+  if (response.ok) return 'confirmed';
 
   const problem = problemSchema.safeParse(await response.json());
-  if (problem.data?.code === LINK_NOT_VALID) return false;
+  const refusal = REFUSALS[problem.data?.code ?? ''];
+  if (refusal) return refusal;
   throw new Error(`Confirming an email answered ${response.status}`);
 }

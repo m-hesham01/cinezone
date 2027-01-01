@@ -19,7 +19,7 @@ function wordingFor(notification: Notification): Wording {
         subject: 'Confirm your email for CineZone',
         paragraphs: [
           'Welcome to CineZone! Confirm your email to finish signing up.',
-          'The link works once, for 24 hours. If you did not sign up, ignore this email.',
+          'The link works once, for 24 hours, and asks for the password you chose. If you did not sign up, ignore this email.',
         ],
         button: { label: 'Confirm my email', link: notification.link },
       };
