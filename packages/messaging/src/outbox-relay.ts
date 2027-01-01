@@ -1,5 +1,6 @@
+import type { OutgoingEvent } from '@cinezone/contracts';
 import type { mongo } from 'mongoose';
-import type { OutboxDocument, OutgoingEvent } from './outbox';
+import type { OutboxDocument } from './outbox';
 
 export interface EventPublisher {
   /** Resolves only once the broker has stored every event, in the order given. */

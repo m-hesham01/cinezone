@@ -55,6 +55,74 @@ exports[`contracts keeps the published envelope 1`] = `
 }
 `;
 
+exports[`contracts keeps the published format of AccountEmailRequested 1`] = `
+{
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "confirm-email",
+            "type": "string",
+          },
+          "link": {
+            "format": "uri",
+            "type": "string",
+          },
+          "to": {
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "type": "string",
+          },
+          "userId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string",
+          },
+        },
+        "required": [
+          "kind",
+          "userId",
+          "to",
+          "link",
+        ],
+        "type": "object",
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "sign-up-attempt",
+            "type": "string",
+          },
+          "to": {
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "type": "string",
+          },
+          "userId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string",
+          },
+        },
+        "required": [
+          "kind",
+          "userId",
+          "to",
+        ],
+        "type": "object",
+      },
+    ],
+  },
+  "topic": "identity.email.v1",
+  "type": "AccountEmailRequested",
+  "version": 1,
+}
+`;
+
 exports[`contracts keeps the published format of AuditRecorded 1`] = `
 {
   "schema": {
@@ -91,6 +159,44 @@ exports[`contracts keeps the published format of AuditRecorded 1`] = `
   },
   "topic": "system.audit.v1",
   "type": "AuditRecorded",
+  "version": 1,
+}
+`;
+
+exports[`contracts keeps the published format of UserRegistered 1`] = `
+{
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "email": {
+        "format": "email",
+        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+        "type": "string",
+      },
+      "role": {
+        "enum": [
+          "moviegoer",
+          "admin",
+          "usher",
+        ],
+        "type": "string",
+      },
+      "userId": {
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+        "type": "string",
+      },
+    },
+    "required": [
+      "userId",
+      "email",
+      "role",
+    ],
+    "type": "object",
+  },
+  "topic": "identity.user.v1",
+  "type": "UserRegistered",
   "version": 1,
 }
 `;

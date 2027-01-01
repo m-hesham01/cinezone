@@ -27,6 +27,13 @@ export type EventEnvelope<Data = unknown> = Omit<z.infer<typeof envelopeSchema>,
   data: Data;
 };
 
+/** An event with where it goes. Events with the same key stay in order. */
+export interface OutgoingEvent {
+  topic: string;
+  key: string;
+  event: EventEnvelope;
+}
+
 export interface EventDefinition<Schema extends z.ZodType = z.ZodType> {
   type: string;
   version: number;

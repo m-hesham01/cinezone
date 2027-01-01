@@ -338,9 +338,18 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@cinezone/testing':
+        specifier: workspace:*
+        version: link:../testing
+
+  packages/testing:
+    dependencies:
       '@testcontainers/mongodb':
         specifier: ^12.2.4
         version: 12.2.4(bare-buffer@3.7.4)(supports-color@11.0.0)
+      mongoose:
+        specifier: ^9.14.2
+        version: 9.14.2
       testcontainers:
         specifier: ^12.2.4
         version: 12.2.4(bare-buffer@3.7.4)(supports-color@11.0.0)
