@@ -1,4 +1,5 @@
 import { CODE_LENGTH, useCodeForm, type UnconfirmedAccount } from './code-form';
+import { canPaste } from './clipboard';
 import { formatSeconds } from './countdown';
 import { Button } from './ui/button';
 import { CodeField } from './ui/code-field';
@@ -26,6 +27,9 @@ export function EnterCode(account: UnconfirmedAccount) {
         error={form.mistake}
         onSubmitEditing={form.submit}
       />
+      {canPaste && (
+        <Button label="Paste code" onPress={form.pasteCode} isBusy={form.isBusy} isQuiet />
+      )}
       {form.isUnreachable && <ErrorMessage>{UNREACHABLE}</ErrorMessage>}
       <Button label="Confirm email" onPress={form.submit} isBusy={form.isBusy} />
       <Button
