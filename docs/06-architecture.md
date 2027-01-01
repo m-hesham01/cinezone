@@ -59,7 +59,7 @@ Catalog owns what a screen looks like and what a seat costs; Booking owns whethe
 - **Envelope:** every message has eventId, type, version, occurredAt, correlationId, producer and data. Schemas live in packages/contracts and are checked in CI.
 - **Ordering:** keying the showtime and booking topics by showtimeId keeps every change to one showtime’s seats in order on one partition.
 - **Delivery:** at least once. Producers write to an outbox collection in the same MongoDB transaction as the change, and a relay publishes it. Consumers record each eventId they handle under a unique index, so a repeat does nothing.
-- **Failures:** retry with backoff, then send to the topic’s dead-letter topic with the error attached.
+- **Failures:** retry with backoff, then send to the topic’s dead-letter topic, named <topic>.dead, with the error attached.
 - **Account emails:** AccountEmailRequested can carry a one-time link, so identity.email.v1 has its own short retention, and the link is removed from the outbox once published and from any dead-letter copy.
 - **Audit events:** system.audit.v1 keeps its events until US-28 has loaded them into the system log.
 

@@ -9,7 +9,7 @@ import {
   type OutboxDocument,
   type OutgoingEvent,
 } from '../src';
-import { startKafka, startMongo } from './containers';
+import { startKafka, startMongo, waitUntil } from './containers';
 
 let mongo: Awaited<ReturnType<typeof startMongo>>;
 let kafka: Awaited<ReturnType<typeof startKafka>>;
@@ -49,10 +49,6 @@ function createRelay(
   batchSize = 10,
 ) {
   return new OutboxRelay({ collection: collection(), publisher, logger, pollMs: 20, batchSize });
-}
-
-async function waitUntil(condition: () => boolean | Promise<boolean>) {
-  while (!(await condition())) await new Promise((resolve) => setTimeout(resolve, 20));
 }
 
 beforeAll(async () => {
