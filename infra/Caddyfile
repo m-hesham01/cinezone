@@ -1,0 +1,10 @@
+# Caddy gets and renews the HTTPS certificate by itself, and redirects HTTP to HTTPS.
+{$SITE_HOST} {
+	encode gzip
+	reverse_proxy gateway:4000
+	header {
+		-Server
+		-Via
+		defer
+	}
+}
