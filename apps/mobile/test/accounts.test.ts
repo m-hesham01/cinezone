@@ -13,7 +13,7 @@ describe('findMistakes', () => {
   });
 
   it.each([
-    ['layla', 'harder-one', { email: 'Enter an email address, like name@example.com' }],
+    ['layla', 'harder-one', { email: 'Please enter a valid email address' }],
     ['layla@example.com', 'short-one', { password: 'Use at least 10 characters' }],
     ['layla@example.com', 'long-one-'.repeat(15), { password: 'Use at most 128 characters' }],
     ['layla@example.com', 'Qwertyuiop', { password: 'Choose a password that is harder to guess' }],
