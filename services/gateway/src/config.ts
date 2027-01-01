@@ -7,6 +7,7 @@ const configSchema = z.object({
     .string()
     .default('http://localhost:8081')
     .transform((origins) => origins.split(',')),
+  SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
   HEALTH_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
 });
 

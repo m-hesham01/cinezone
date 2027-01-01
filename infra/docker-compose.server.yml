@@ -22,6 +22,10 @@ services:
     image: ghcr.io/m-hesham01/cinezone-identity:${IMAGE_TAG:?}
     build: !reset null
     restart: unless-stopped
+    environment:
+      MONGO_URL: ${IDENTITY_MONGO_URL:?}
+      APP_URL: https://${SITE_HOST:?}
+    depends_on: !reset null
 
   # Servers use MongoDB Atlas, so this one stays off.
   mongo:
