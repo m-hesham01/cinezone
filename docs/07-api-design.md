@@ -16,6 +16,8 @@
 | POST /auth/register, POST /auth/confirm-email, POST /auth/login, POST /auth/refresh | Identity | Anyone |
 | POST /auth/logout | Identity | Holder of the session’s refresh token |
 | POST /auth/password-reset, POST /auth/password-reset/confirm | Identity | Anyone; the second needs the emailed token |
+| GET /me/profile, PATCH /me/profile | Identity | Anyone signed in, their own only |
+| POST /me/password, POST /me/email | Identity | Anyone signed in, with their current password |
 | GET /movies/now-showing | Catalog | Anyone |
 | GET /movies/{movieId}/showtimes?cinemaId=&format=&date= | Catalog | Anyone |
 | GET /cinemas?near=lat,lng&city=&q= | Catalog | Anyone |

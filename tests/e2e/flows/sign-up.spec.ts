@@ -4,13 +4,14 @@ import { expect, test, type Page } from '@playwright/test';
 const INBOX_URL = process.env.INBOX_URL ?? 'http://localhost:8025';
 const PASSWORD = 'popcorn-and-trailers';
 const CHECK_YOUR_EMAIL = 'Check your email to finish signing up';
+const EMAIL_NOT_VALID = 'Please enter a valid email address';
 const LINK_NOT_VALID = 'This link has expired or was already used.';
 
 async function signUp(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/');
   await page.getByRole('link', { name: 'Create account' }).click();
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
 }
 
@@ -58,7 +59,7 @@ test('mistakes are explained before anything is sent', async ({ page }) => {
   });
   await signUp(page, 'layla', 'too-short');
 
-  await expect(page.getByText('Enter an email address, like name@example.com')).toBeVisible();
+  await expect(page.getByText(EMAIL_NOT_VALID)).toBeVisible();
   await expect(page.getByText('Use at least 10 characters')).toBeVisible();
   expect(isSent).toBe(false);
 });
@@ -75,7 +76,7 @@ test('signing up can be tried again after losing the connection', async ({ page 
 
 test('the password feedback follows every key', async ({ page }) => {
   await page.goto('/sign-up');
-  const password = page.getByLabel('Password');
+  const password = page.getByLabel('Password', { exact: true });
   const length = page.getByLabel('At least 10 characters: done');
   const guess = page.getByLabel('Not too easy to guess: done');
 
@@ -93,4 +94,34 @@ test('the password feedback follows every key', async ({ page }) => {
 
   await password.fill('blue-seats-and-popcorn');
   await expect(page.getByText('Strong')).toBeVisible();
+});
+
+test('a mistyped email is pointed out on leaving the field, and cleared once fixed', async ({
+  page,
+}) => {
+  await page.goto('/sign-up');
+  const email = page.getByLabel('Email');
+  const mistake = page.getByText(EMAIL_NOT_VALID);
+
+  await email.fill('layla');
+  await expect(mistake).toBeHidden();
+  await email.blur();
+  await expect(mistake).toBeVisible();
+
+  await email.fill('layla@example.com');
+  await expect(mistake).toBeHidden();
+});
+
+test('the eye shows and hides the password', async ({ page }) => {
+  await page.goto('/sign-up');
+  const password = page.getByLabel('Password', { exact: true });
+  await password.fill(PASSWORD);
+  await expect(password).toHaveAttribute('type', 'password');
+
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(password).not.toHaveAttribute('type', 'password');
+  await expect(password).toHaveValue(PASSWORD);
+
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
 });

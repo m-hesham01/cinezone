@@ -1,4 +1,4 @@
-/* Browsers draw their own controls, such as the one that shows a password, to suit a dark page. */
+/* Browsers draw their own controls to suit a dark page. */
 :root {
   color-scheme: dark;
 }
@@ -25,4 +25,9 @@ body {
 :focus-visible {
   outline: 2px solid #ffb938;
   outline-offset: 2px;
+}
+
+/* Edge adds its own eye to password fields, next to ours. */
+::-ms-reveal {
+  display: none;
 }

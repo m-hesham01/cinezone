@@ -1,10 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
-import { findMistakes, signUp, type SignUpErrors } from '../src/accounts';
+import { signUp } from '../src/accounts';
 import { API_URL } from '../src/api-url';
+import { useSignUpForm } from '../src/sign-up-form';
 import { Button } from '../src/ui/button';
 import { Screen } from '../src/ui/screen';
 import { PasswordFeedback } from '../src/ui/password-feedback';
+import { PasswordField } from '../src/ui/password-field';
 import { ErrorMessage, Message, Title } from '../src/ui/text';
 import { TextField } from '../src/ui/text-field';
 
@@ -22,23 +23,15 @@ function CheckYourEmail({ email }: { email: string }) {
 }
 
 export default function SignUpScreen() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [mistakes, setMistakes] = useState<SignUpErrors>({});
+  const form = useSignUpForm();
+  const { email, password, mistakes } = form;
   const registration = useMutation({
     mutationFn: () => signUp(API_URL, { email, password }),
     networkMode: 'always',
   });
 
-  const changePassword = (changed: string) => {
-    setPassword(changed);
-    setMistakes(({ email: emailMistake }) => ({ email: emailMistake }));
-  };
-
   const submit = () => {
-    const found = findMistakes({ email, password });
-    setMistakes(found);
-    const isValid = Object.keys(found).length === 0;
+    const isValid = form.checkAll();
     if (isValid && !registration.isPending) registration.mutate();
   };
 
@@ -53,21 +46,20 @@ export default function SignUpScreen() {
       <TextField
         label="Email"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={form.changeEmail}
+        onBlur={form.checkEmail}
         error={mistakes.email}
         autoCapitalize="none"
         autoComplete="email"
         inputMode="email"
         onSubmitEditing={submit}
       />
-      <TextField
+      <PasswordField
         label="Password"
         value={password}
-        onChangeText={changePassword}
+        onChangeText={form.changePassword}
         error={mistakes.password}
-        autoCapitalize="none"
         autoComplete="new-password"
-        secureTextEntry
         onSubmitEditing={submit}
       />
       <PasswordFeedback password={password} />

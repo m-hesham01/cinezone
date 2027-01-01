@@ -5,7 +5,7 @@ import { isEasyToGuess, MIN_PASSWORD_LENGTH } from './password';
 const MAX_PASSWORD_LENGTH = 128;
 
 export const signUpSchema = z.object({
-  email: z.string().trim().pipe(z.email('Enter an email address, like name@example.com')),
+  email: z.string().trim().pipe(z.email('Please enter a valid email address')),
   password: z
     .string()
     .min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters`)

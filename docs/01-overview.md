@@ -36,7 +36,7 @@ These are example users, one per role, to keep the stories easy to read. CineZon
 
 **In v1.0.0:**
 
-- Accounts for moviegoers, admins and ushers.
+- Accounts for moviegoers, admins and ushers, with a profile people can edit.
 - Cinemas, their formats (Standard, IMAX, 4DX, Premium), movies and showtimes imported from elCinema.com every Wednesday, with posters and movie details from TMDB. Cinema names are changed to made-up ones; seat layouts come from our own templates per format.
 - A light admin portal (web only): rename a cinema, move its map pin, add a movie from TMDB or hide one, cancel a showtime, switch a cinema to free seating. After each import, admins get one in-app message saying whether anything changed or needs review, with a review queue for what the import couldn’t settle and a system log of important events. Admin edits survive later imports.
 - Movie-first booking: Now Showing poster grid, then movie, cinema, format, showtime, seats, pay.
@@ -54,6 +54,7 @@ These are example users, one per role, to keep the stories easy to read. CineZon
 - Real money, refunds to cards, payouts to cinemas.
 - Admin editing of screens, formats and seat layouts, an import dashboard beyond the run message, review queue and system log, a seat layout editor.
 - Reviews, trailers, recommendations, push notifications.
+- Signing up and signing in with a phone number, which needs paid SMS or a WhatsApp business account to verify numbers.
 - Arabic and right-to-left layout.
 
 ## Domain model
