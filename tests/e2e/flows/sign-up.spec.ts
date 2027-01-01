@@ -41,7 +41,7 @@ test('Layla signs up, asks for a new code, and pastes it', async ({ page }) => {
   await expect(page.getByText('That code isn’t right, or has expired.')).toBeVisible();
 
   await field.fill(`${second.slice(0, 3)} ${second.slice(3)}`);
-  await expect(page.getByText('Your email is confirmed')).toBeVisible();
+  await expect(page.getByText('You’re signed in')).toBeVisible();
 });
 
 test('mistakes are explained before anything is sent', async ({ page }) => {

@@ -29,6 +29,11 @@ export async function signIn(page: Page, email: string, password: string): Promi
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
+export async function signOut(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+}
+
 /** The codes emailed so far, newest first. */
 async function findCodes(email: string): Promise<string[]> {
   const found = await fetch(`${INBOX_URL}/api/v1/search?query=to:${email}`);

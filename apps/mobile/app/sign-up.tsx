@@ -18,7 +18,7 @@ export default function SignUpScreen() {
   const { email, password, mistakes } = form;
 
   if (form.result === 'code-sent') {
-    return <EnterCode email={email.trim()} password={password} />;
+    return <EnterCode email={email.trim()} password={password} keepSignedIn />;
   }
 
   return (

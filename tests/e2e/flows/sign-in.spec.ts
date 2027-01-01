@@ -6,6 +6,7 @@ import {
   passwordField,
   readNewestCode,
   signIn,
+  signOut,
   signUp,
 } from '../support/accounts.ts';
 
@@ -22,8 +23,9 @@ test('an unknown email leads to registering, and a known one back to signing in'
   await passwordField(page).fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByLabel('Code').fill(await readNewestCode(email, 1));
-  await expect(page.getByText('Your email is confirmed')).toBeVisible();
+  await expect(page.getByText('You’re signed in')).toBeVisible();
 
+  await signOut(page);
   await signUp(page, email, 'another-long-password');
   await expect(page.getByText('Looks like you already have an account')).toBeVisible();
   await expect(emailField(page)).toHaveValue(email);
@@ -43,7 +45,7 @@ test('signing in before confirming the email asks for a new code', async ({ page
   await signIn(page, email, PASSWORD);
   await expect(page.getByText('Enter your code')).toBeVisible();
   await page.getByLabel('Code').fill(await readNewestCode(email, 2));
-  await expect(page.getByText('Your email is confirmed')).toBeVisible();
+  await expect(page.getByText('You’re signed in')).toBeVisible();
 });
 
 test('mistakes are explained before anything is sent', async ({ page }) => {

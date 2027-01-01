@@ -1,7 +1,5 @@
-import type { Credentials } from './accounts';
-import { CODE_LENGTH, useCodeForm } from './code-form';
+import { CODE_LENGTH, useCodeForm, type UnconfirmedAccount } from './code-form';
 import { formatSeconds } from './countdown';
-import { SignedIn } from './signed-in';
 import { Button } from './ui/button';
 import { CodeField } from './ui/code-field';
 import { Screen } from './ui/screen';
@@ -11,12 +9,10 @@ import { UNREACHABLE } from './use-trouble';
 const TAB_TITLE = 'Confirm your email | CineZone';
 
 /** The last step of signing up, or of signing in before the email was confirmed. The password goes along, so nobody has to type it twice. */
-export function EnterCode(account: Credentials) {
+export function EnterCode(account: UnconfirmedAccount) {
   const form = useCodeForm(account);
   const { resendWaitSeconds } = form;
   const isWaiting = resendWaitSeconds > 0;
-
-  if (form.isConfirmed) return <SignedIn title="Your email is confirmed" />;
 
   return (
     <Screen tabTitle={TAB_TITLE}>
