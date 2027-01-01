@@ -42,6 +42,9 @@ jobs:
         uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
+          # go-jose v3, which has no fixed version. Caddy only uses it in its private certificate
+          # authority, which we leave off. Remove this once Caddy no longer needs it.
+          allow-ghsas: GHSA-mgcc-cww5-fp2q
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm audit --audit-level high
 
