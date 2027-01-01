@@ -44,6 +44,33 @@ test('Layla signs up, asks for a new code, and pastes it', async ({ page }) => {
   await expect(page.getByText('You’re signed in')).toBeVisible();
 });
 
+test('a copied code can be pasted with a button', async ({ page }) => {
+  let copied = 'see you at 7';
+  await page.exposeFunction('readCopied', () => copied);
+  await page.addInitScript('navigator.clipboard.readText = () => window.readCopied()');
+  const email = newEmail();
+  await signUp(page, email, PASSWORD);
+
+  const paste = page.getByRole('button', { name: 'Paste code' });
+  await paste.click();
+  await expect(page.getByText('Copy the 6-digit code from the email first')).toBeVisible();
+
+  copied = `Your code is ${await readNewestCode(email, 1)}`;
+  await paste.click();
+  await expect(page.getByText('You’re signed in')).toBeVisible();
+});
+
+test('the cursor stays in sight, which iPhones need to offer Paste', async ({ page }) => {
+  await signUp(page, newEmail(), PASSWORD);
+  const field = page.getByLabel('Code');
+  await expect(field).toBeFocused();
+
+  await expect(field).not.toHaveCSS('caret-color', 'rgba(0, 0, 0, 0)');
+  const [box, screen] = [await field.boundingBox(), page.viewportSize()];
+  expect(box?.x).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(screen?.width ?? 0);
+});
+
 test('mistakes are explained before anything is sent', async ({ page }) => {
   let isSent = false;
   page.on('request', (request) => {

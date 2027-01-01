@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { signUp, type Credentials } from './accounts';
 import { API_URL } from './api-url';
+import { readClipboard } from './clipboard';
 import { useCountdown } from './countdown';
 import { sessions, useMarkSignedIn } from './use-session';
 
@@ -46,6 +47,18 @@ function useCodeRequests(
   return { confirmation, renewal };
 }
 
+async function pasteInto(
+  changeCode: (pasted: string) => void,
+  setMistake: (mistake: string) => void,
+): Promise<void> {
+  const pasted = await readClipboard();
+  if (pasted === null) return;
+
+  const isWhole = onlyDigits(pasted).length === CODE_LENGTH;
+  if (isWhole) changeCode(pasted);
+  else setMistake(`Copy the ${CODE_LENGTH}-digit code from the email first`);
+}
+
 /** What was typed on the code screen, and what came of it. */
 export function useCodeForm(account: UnconfirmedAccount) {
   const [code, setCode] = useState('');
@@ -85,8 +98,9 @@ export function useCodeForm(account: UnconfirmedAccount) {
     if (digits.length === CODE_LENGTH && digits !== code) send(digits);
   };
 
-  const submit = () => send(code);
+  const pasteCode = () => pasteInto(changeCode, setMistake);
 
+  const submit = () => send(code);
   const resendCode = () => {
     confirmation.reset();
     renewal.mutate();
@@ -100,6 +114,7 @@ export function useCodeForm(account: UnconfirmedAccount) {
     isBusy,
     isUnreachable,
     changeCode,
+    pasteCode,
     submit,
     resendCode,
     resendWaitSeconds: resendWait.secondsLeft,
