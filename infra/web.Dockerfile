@@ -1,5 +1,10 @@
 # syntax=docker/dockerfile:1
 # The web build of the app, with Caddy in front of it and the API.
+FROM golang:1.27-alpine AS caddy
+WORKDIR /src
+COPY infra/caddy ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /caddy .
+
 FROM node:22-alpine AS build
 WORKDIR /repo
 COPY --parents package.json pnpm-lock.yaml pnpm-workspace.yaml patches packages/*/package.json apps/*/package.json ./
@@ -14,5 +19,6 @@ RUN pnpm --filter @cinezone/mobile run build && rm apps/mobile/dist/metadata.jso
 
 FROM caddy:2.11-alpine
 RUN apk upgrade --no-cache
+COPY --from=caddy /caddy /usr/bin/caddy
 COPY infra/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /repo/apps/mobile/dist /srv

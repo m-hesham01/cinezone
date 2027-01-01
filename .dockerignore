@@ -5,6 +5,7 @@
 !tsconfig.base.json
 !apps
 !infra/Caddyfile
+!infra/caddy
 !packages
 !patches
 !services
