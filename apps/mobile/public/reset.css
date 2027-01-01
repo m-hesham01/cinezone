@@ -1,3 +1,8 @@
+/* Browsers draw their own controls, such as the one that shows a password, to suit a dark page. */
+:root {
+  color-scheme: dark;
+}
+
 /* Lets the app fill the screen and scroll by itself. */
 html,
 body {

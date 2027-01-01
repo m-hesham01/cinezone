@@ -9,13 +9,14 @@ afterAll(() => fetchMock.mockRestore());
 
 describe('findMistakes', () => {
   it('finds none in a valid sign-up, even with spaces around the email', () => {
-    expect(findMistakes({ email: ' layla@example.com ', password: 'x'.repeat(10) })).toEqual({});
+    expect(findMistakes({ email: ' layla@example.com ', password: 'harder-one' })).toEqual({});
   });
 
   it.each([
-    ['layla', 'x'.repeat(10), { email: 'Enter an email address, like name@example.com' }],
-    ['layla@example.com', 'x'.repeat(9), { password: 'Use at least 10 characters' }],
-    ['layla@example.com', 'x'.repeat(129), { password: 'Use at most 128 characters' }],
+    ['layla', 'harder-one', { email: 'Enter an email address, like name@example.com' }],
+    ['layla@example.com', 'short-one', { password: 'Use at least 10 characters' }],
+    ['layla@example.com', 'long-one-'.repeat(15), { password: 'Use at most 128 characters' }],
+    ['layla@example.com', 'Qwertyuiop', { password: 'Choose a password that is harder to guess' }],
   ])('explains what is wrong with %s and its password', (email, password, mistakes) => {
     expect(findMistakes({ email, password })).toEqual(mistakes);
   });

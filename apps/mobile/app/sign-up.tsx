@@ -4,8 +4,22 @@ import { findMistakes, signUp, type SignUpErrors } from '../src/accounts';
 import { API_URL } from '../src/api-url';
 import { Button } from '../src/ui/button';
 import { Screen } from '../src/ui/screen';
+import { PasswordFeedback } from '../src/ui/password-feedback';
 import { ErrorMessage, Message, Title } from '../src/ui/text';
 import { TextField } from '../src/ui/text-field';
+
+const TAB_TITLE = 'Create account | CineZone';
+
+function CheckYourEmail({ email }: { email: string }) {
+  return (
+    <Screen tabTitle={TAB_TITLE}>
+      <Title>Check your email to finish signing up</Title>
+      <Message>We’ve emailed {email}.</Message>
+      <Message>The link works once, for 24 hours.</Message>
+      <Message>Lost it? Sign up again for a new one.</Message>
+    </Screen>
+  );
+}
 
 export default function SignUpScreen() {
   const [email, setEmail] = useState('');
@@ -16,6 +30,11 @@ export default function SignUpScreen() {
     networkMode: 'always',
   });
 
+  const changePassword = (changed: string) => {
+    setPassword(changed);
+    setMistakes(({ email: emailMistake }) => ({ email: emailMistake }));
+  };
+
   const submit = () => {
     const found = findMistakes({ email, password });
     setMistakes(found);
@@ -24,18 +43,11 @@ export default function SignUpScreen() {
   };
 
   if (registration.isSuccess) {
-    return (
-      <Screen tabTitle="Create account | CineZone">
-        <Title>Check your email to finish signing up</Title>
-        <Message>We’ve emailed {email.trim()}.</Message>
-        <Message>The link works once, for 24 hours.</Message>
-        <Message>Lost it? Sign up again for a new one.</Message>
-      </Screen>
-    );
+    return <CheckYourEmail email={email.trim()} />;
   }
 
   return (
-    <Screen tabTitle="Create account | CineZone">
+    <Screen tabTitle={TAB_TITLE}>
       <Title>Save your seat</Title>
       <Message>Create an account to keep your tickets in one place.</Message>
       <TextField
@@ -51,14 +63,14 @@ export default function SignUpScreen() {
       <TextField
         label="Password"
         value={password}
-        onChangeText={setPassword}
+        onChangeText={changePassword}
         error={mistakes.password}
-        placeholder="At least 10 characters"
         autoCapitalize="none"
         autoComplete="new-password"
         secureTextEntry
         onSubmitEditing={submit}
       />
+      <PasswordFeedback password={password} />
       {registration.isError && (
         <ErrorMessage>Can’t reach CineZone. Check your connection.</ErrorMessage>
       )}
