@@ -45,11 +45,17 @@ test('Layla signs up, asks for a new code, and pastes it', async ({ page }) => {
   const field = page.getByLabel('Code');
   await field.fill('12ab3');
   await expect(field).toHaveValue('123');
-  // A tap on any box carries on after the last digit.
-  await field.click({ position: { x: 130, y: 20 } });
-  await page.keyboard.press('Backspace');
-  await page.keyboard.type('4');
-  await expect(field).toHaveValue('124');
+  // A tap anywhere on the boxes carries on after the last digit.
+  for (const [y, digit] of [
+    [3, '4'],
+    [30, '5'],
+    [57, '6'],
+  ] as const) {
+    await field.click({ position: { x: 130, y } });
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type(digit);
+    await expect(field).toHaveValue(`12${digit}`);
+  }
   await page.getByRole('button', { name: 'Confirm email' }).click();
   await expect(page.getByText('Please enter all 6 digits')).toBeVisible();
 

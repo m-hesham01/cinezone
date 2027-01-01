@@ -90,6 +90,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     color: 'transparent',
     fontSize: 16,
+    // As tall as the boxes: on Macs, a click above the text would land before the first digit.
+    lineHeight: BOX_HEIGHT,
     outlineWidth: 0,
   },
 });
