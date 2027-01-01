@@ -57,6 +57,7 @@ exports[`contracts keeps the published envelope 1`] = `
 
 exports[`contracts keeps the published format of AccountEmailRequested 1`] = `
 {
+  "retentionHours": 24,
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "oneOf": [
@@ -117,6 +118,9 @@ exports[`contracts keeps the published format of AccountEmailRequested 1`] = `
       },
     ],
   },
+  "secretFields": [
+    "link",
+  ],
   "topic": "identity.email.v1",
   "type": "AccountEmailRequested",
   "version": 1,

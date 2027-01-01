@@ -59,14 +59,14 @@ interface EventProcessorOptions {
 export class EventProcessor {
   constructor(private readonly options: EventProcessorOptions) {}
 
-  get topics(): string[] {
-    const topics = this.options.handlers.map(({ definition }) => definition.topic);
-    return [...new Set(topics)];
+  get definitions(): EventDefinition[] {
+    const definitions = this.options.handlers.map(({ definition }) => definition);
+    return definitions;
   }
 
   async process(message: ReceivedMessage): Promise<void> {
     try {
-      const event = envelopeSchema.parse(JSON.parse(message.value));
+      const event = envelopeSchema.parse(parseJson(message.value));
       const handler = this.findHandler(message.topic, event);
       if (handler) await this.handleWithRetries(handler, event);
     } catch (error) {
@@ -103,7 +103,35 @@ export class EventProcessor {
   private async setAside(message: ReceivedMessage, cause: unknown): Promise<void> {
     const { deadLetters, logger } = this.options;
     const error = cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
-    await deadLetters.publishDeadLetter({ ...message, error });
+    const value = this.withoutSecrets(message);
+    await deadLetters.publishDeadLetter({ ...message, value, error });
     logger.error({ err: cause, topic: message.topic }, 'event moved to the dead-letter topic');
+  }
+
+  /** Dead letters are kept and read by people, so one-time links must not reach them. */
+  private withoutSecrets({ topic, value }: ReceivedMessage): string {
+    const onTopic = this.definitions.filter((definition) => definition.topic === topic);
+    const secretFields = onTopic.flatMap((definition) => definition.secretFields ?? []);
+    if (secretFields.length === 0) return value;
+
+    try {
+      const redacted = JSON.stringify(JSON.parse(value), (field, content: unknown) =>
+        secretFields.includes(field) ? undefined : content,
+      );
+      return redacted;
+    } catch {
+      // What can't be read can't be cleaned, so only the error is kept.
+      return '';
+    }
+  }
+}
+
+/** The built-in error quotes the text it couldn't read, which may hold a secret. */
+function parseJson(text: string): unknown {
+  try {
+    const value: unknown = JSON.parse(text);
+    return value;
+  } catch {
+    throw new SyntaxError('The message is not valid JSON');
   }
 }

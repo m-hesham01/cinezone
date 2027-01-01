@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
+  AccountEmailRequested,
+  UserRegistered,
   AuditRecorded,
   createEvent,
   envelopeSchema,
@@ -7,7 +9,13 @@ import {
 } from '@cinezone/contracts';
 import { KafkaJS } from '@confluentinc/kafka-javascript';
 import type mongoose from 'mongoose';
-import { KafkaEventPublisher, Outbox, OutboxRelay, type OutboxDocument } from '../src';
+import {
+  createTopics,
+  KafkaEventPublisher,
+  Outbox,
+  OutboxRelay,
+  type OutboxDocument,
+} from '../src';
 import { startKafka, startMongo, waitUntil } from '@cinezone/testing';
 
 let mongo: Awaited<ReturnType<typeof startMongo>>;
@@ -160,4 +168,21 @@ async function readTopic(topic: string, count: number) {
   await waitUntil(() => received.length >= count);
   await consumer.disconnect();
   return received;
+}
+
+it('creates topics with their own retention, and leaves existing ones alone', async () => {
+  await createTopics([kafka.broker], [AccountEmailRequested, UserRegistered]);
+  await createTopics([kafka.broker], [AccountEmailRequested]);
+
+  const oneDay = `retention.ms=${24 * 60 * 60 * 1000}`;
+  expect(await readTopicSettings(AccountEmailRequested.topic)).toContain(oneDay);
+  expect(await readTopicSettings(UserRegistered.topic)).not.toContain('retention.ms');
+});
+
+async function readTopicSettings(topic: string) {
+  const script = '/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092';
+  const command = `${script} --describe --topic ${topic}`;
+  const { output, exitCode } = await kafka.container.exec(['sh', '-c', command]);
+  expect(exitCode).toBe(0);
+  return output;
 }

@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { AuditRecorded, createEvent, type EventEnvelope } from '@cinezone/contracts';
+import {
+  AccountEmailRequested,
+  AuditRecorded,
+  createEvent,
+  type EventEnvelope,
+} from '@cinezone/contracts';
 import { KafkaJS } from '@confluentinc/kafka-javascript';
 import type mongoose from 'mongoose';
 import {
@@ -32,6 +37,10 @@ const saveEntry = onEvent(AuditRecorded, async ({ data }, session) => {
   await afterSaving(data.summary);
 });
 
+const sendEmail = onEvent(AccountEmailRequested, async () => {
+  throw new Error('mail server is down');
+});
+
 function newEvent(summary: string) {
   const data = { kind: 'test', summary, actorId: null };
   return createEvent(AuditRecorded, { producer: 'identity', correlationId: randomUUID(), data });
@@ -56,7 +65,7 @@ beforeAll(async () => {
   publisher = new KafkaEventPublisher({ brokers, clientId: 'test', deliveryTimeoutMs: 10_000 });
   rawProducer = new KafkaJS.Kafka({ kafkaJS: { brokers } }).producer();
   const processor = new EventProcessor({
-    handlers: [saveEntry],
+    handlers: [saveEntry, sendEmail],
     processedEvents: new ProcessedEvents(connection, GROUP),
     deadLetters: publisher,
     retry: { maxAttempts: 3, firstDelayMs: 10 },
@@ -128,6 +137,22 @@ it('sets aside what can never work, and carries on with the next event', async (
   expect(await countEntries('always fails')).toBe(0);
 });
 
+it('removes one-time links from what it sets aside', async () => {
+  const { topic } = AccountEmailRequested;
+  const link = 'https://cinezone.test/confirm-email#secret';
+  const data = { kind: 'confirm-email', userId: randomUUID(), to: 'a@example.com', link } as const;
+  const correlationId = randomUUID();
+  const event = createEvent(AccountEmailRequested, { producer: 'identity', correlationId, data });
+  await publisher.publish([{ topic, key: data.userId, event }]);
+  await rawProducer.send({ topic, messages: [{ key: 'x', value: `not JSON ${link}` }] });
+
+  const deadLetters = await readDeadLetters(2, `${topic}.dead`);
+  const values = deadLetters.map(({ value }) => value).sort();
+  expect(values[0]).toBe('');
+  expect(JSON.parse(values[1] ?? '')).toMatchObject({ eventId: event.eventId });
+  expect(JSON.stringify(deadLetters)).not.toContain('secret');
+});
+
 it('gets the event again when it could not be set aside', async () => {
   const setAside = jest.spyOn(publisher, 'publishDeadLetter');
   setAside.mockRejectedValueOnce(new Error('broker is down'));
@@ -146,12 +171,12 @@ it('ignores events it has no handler for', async () => {
   expect(logger.error).not.toHaveBeenCalled();
 });
 
-async function readDeadLetters(count: number) {
+async function readDeadLetters(count: number, topic = DEAD_LETTER_TOPIC) {
   const client = new KafkaJS.Kafka({ kafkaJS: { brokers: [kafka.broker] } });
   const reader = client.consumer({ kafkaJS: { groupId: randomUUID(), fromBeginning: true } });
   const received: { value: string; error?: string }[] = [];
   await reader.connect();
-  await reader.subscribe({ topic: DEAD_LETTER_TOPIC });
+  await reader.subscribe({ topic });
   await reader.run({
     eachMessage: async ({ message }) => {
       const value = message.value?.toString() ?? '';

@@ -1,5 +1,6 @@
 import { KafkaJS } from '@confluentinc/kafka-javascript';
 import type { EventProcessor } from './event-processor';
+import { createTopics } from './kafka-topics';
 
 interface KafkaConsumerOptions {
   brokers: string[];
@@ -27,9 +28,11 @@ export class KafkaEventConsumer {
   }
 
   async start(): Promise<void> {
-    const { processor } = this.options;
+    const { brokers, processor } = this.options;
+    const topics = new Set(processor.definitions.map(({ topic }) => topic));
+    await createTopics(brokers, processor.definitions);
     await this.consumer.connect();
-    await this.consumer.subscribe({ topics: processor.topics });
+    await this.consumer.subscribe({ topics: [...topics] });
     await this.consumer.run({
       eachMessage: async ({ topic, message }) => {
         const key = message.key?.toString() ?? null;

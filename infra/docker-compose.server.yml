@@ -25,7 +25,8 @@ services:
     environment:
       MONGO_URL: ${IDENTITY_MONGO_URL:?}
       APP_URL: https://${SITE_HOST:?}
-    depends_on: !reset null
+    depends_on: !override
+      kafka: { condition: service_healthy }
 
   # Servers use MongoDB Atlas, so this one stays off.
   mongo:
