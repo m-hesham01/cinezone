@@ -7,6 +7,7 @@ const execute = jest.fn(async () => {});
 const confirm = jest.fn(async (token: string) => token === 'unused');
 const app = createApp({
   logger: { error: jest.fn() },
+  health: { check: async () => {}, timeoutMs: 1000 },
   registerUser: { execute } as unknown as RegisterUser,
   confirmEmail: { execute: confirm } as unknown as ConfirmEmail,
 });

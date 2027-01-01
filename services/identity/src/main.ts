@@ -1,4 +1,5 @@
 import { AccountEmailRequested, UserRegistered } from '@cinezone/contracts';
+import { startServer } from '@cinezone/http';
 import {
   createTopics,
   KafkaEventPublisher,
@@ -20,22 +21,28 @@ async function start(config: Config): Promise<void> {
   const connection = await mongoose.createConnection(config.MONGO_URL).asPromise();
   const users = new MongoUserStore(connection);
   await users.prepare();
-  await startPublishing(config, connection);
+  const stopPublishing = await startPublishing(config, connection);
 
   const registerUser = new RegisterUser(users, new Argon2PasswordHasher(), {
     appUrl: config.APP_URL,
     confirmationHours: config.CONFIRMATION_LINK_HOURS,
   });
   const confirmEmail = new ConfirmEmail(users);
-  const app = createApp({ logger, registerUser, confirmEmail });
-  app.listen(config.PORT, (error) => {
-    if (error) throw error;
-    logger.info({ port: config.PORT }, 'identity is listening');
-  });
+  const database = connection.getClient().db();
+  const health = {
+    check: () => database.command({ ping: 1 }),
+    timeoutMs: config.HEALTH_TIMEOUT_MS,
+  };
+  const app = createApp({ logger, health, registerUser, confirmEmail });
+  const close = async () => {
+    await stopPublishing();
+    await connection.close();
+  };
+  startServer({ app, port: config.PORT, logger, close });
 }
 
-/** Sends what the outbox holds to Kafka, for as long as the service runs. */
-async function startPublishing(config: Config, connection: Connection): Promise<void> {
+/** Sends what the outbox holds to Kafka. Returns how to stop it. */
+async function startPublishing(config: Config, connection: Connection) {
   await createTopics(config.KAFKA_BROKERS, [UserRegistered, AccountEmailRequested]);
   const publisher = new KafkaEventPublisher({
     brokers: config.KAFKA_BROKERS,
@@ -51,6 +58,11 @@ async function startPublishing(config: Config, connection: Connection): Promise<
     batchSize: config.OUTBOX_BATCH_SIZE,
   });
   relay.start();
+  const stop = async () => {
+    await relay.stop();
+    await publisher.disconnect();
+  };
+  return stop;
 }
 
 start(loadConfig(process.env)).catch((error: unknown) => {

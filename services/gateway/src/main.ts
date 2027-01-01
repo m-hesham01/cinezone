@@ -1,3 +1,4 @@
+import { startServer } from '@cinezone/http';
 import { pino } from 'pino';
 import { CheckHealth } from './application/check-health';
 import { loadConfig } from './config';
@@ -18,7 +19,4 @@ const app = createApp({
   webOrigins: config.WEB_ORIGINS,
 });
 
-app.listen(config.PORT, (error) => {
-  if (error) throw error;
-  logger.info({ port: config.PORT }, 'gateway is listening');
-});
+startServer({ app, port: config.PORT, logger });

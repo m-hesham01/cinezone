@@ -1,3 +1,4 @@
+import { startServer } from '@cinezone/http';
 import mongoose from 'mongoose';
 import { pino } from 'pino';
 import { loadConfig, type Config } from './config';
@@ -8,12 +9,19 @@ const logger = pino({ name: 'notification' });
 
 async function start(config: Config): Promise<void> {
   const connection = await mongoose.createConnection(config.MONGO_URL).asPromise();
-  await startConsumer(config, connection, logger);
+  const stopConsumer = await startConsumer(config, connection, logger);
 
-  createApp(logger).listen(config.PORT, (error) => {
-    if (error) throw error;
-    logger.info({ port: config.PORT }, 'notification is listening');
-  });
+  const database = connection.getClient().db();
+  const health = {
+    check: () => database.command({ ping: 1 }),
+    timeoutMs: config.HEALTH_TIMEOUT_MS,
+  };
+  const app = createApp(logger, health);
+  const close = async () => {
+    await stopConsumer();
+    await connection.close();
+  };
+  startServer({ app, port: config.PORT, logger, close });
 }
 
 start(loadConfig(process.env)).catch((error: unknown) => {

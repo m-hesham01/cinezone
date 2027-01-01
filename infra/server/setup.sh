@@ -28,7 +28,16 @@ install -d -o deploy -g deploy /srv/cinezone
 if [[ ! -d /srv/cinezone/staging/.git ]]; then
   sudo -u deploy git clone --quiet https://github.com/m-hesham01/cinezone.git /srv/cinezone/staging
 fi
-echo "SITE_HOST=$site_host" > /srv/cinezone/staging.env
+
+# It also holds the database addresses, added by hand, so only the site's line is ever replaced.
+# Those include passwords: only root and the deploy script may read them.
+env_file=/srv/cinezone/staging.env
+touch "$env_file"
+chown root:deploy "$env_file"
+chmod 640 "$env_file"
+sed -i '/^SITE_HOST=/d' "$env_file"
+sed -i -e '$a\' "$env_file"  # Ends the last line, if it isn't yet.
+echo "SITE_HOST=$site_host" >> "$env_file"
 
 sudo -u deploy git -C /srv/cinezone/staging fetch --quiet origin main
 sudo -u deploy git -C /srv/cinezone/staging show origin/main:infra/server/deploy.sh > /usr/local/bin/cinezone-deploy

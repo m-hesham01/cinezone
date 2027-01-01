@@ -5,6 +5,8 @@ const positiveInt = z.coerce.number().int().positive();
 const configSchema = z.object({
   PORT: positiveInt.default(4004),
   MONGO_URL: z.string().default('mongodb://127.0.0.1:27017/notification?directConnection=true'),
+  /** Less than the gateway waits, so it hears that something is wrong and not nothing. */
+  HEALTH_TIMEOUT_MS: positiveInt.default(1000),
   KAFKA_BROKERS: z
     .string()
     .default('127.0.0.1:9092')
