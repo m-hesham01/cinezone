@@ -14,8 +14,27 @@
         "backgroundColor": "#150810"
       }
     },
-    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
-    "plugins": ["expo-router"],
-    "experiments": { "typedRoutes": true }
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logo-stacked.png",
+          "imageWidth": 180,
+          "backgroundColor": "#150810",
+          "android": {
+            "imageWidth": 140
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }

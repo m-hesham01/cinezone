@@ -1,14 +1,22 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { useFontsReady } from '../src/ui/fonts';
 import { HeaderLogo } from '../src/ui/logo';
 import { colors } from '../src/ui/theme';
 
 const queryClient = new QueryClient();
 
+// Keeps the launch screen until the fonts are ready.
+void SplashScreen.preventAutoHideAsync();
+
 export default function RootLayout() {
   const areFontsReady = useFontsReady();
+  useEffect(() => {
+    if (areFontsReady) SplashScreen.hide();
+  }, [areFontsReady]);
   if (!areFontsReady) return null;
 
   return (
