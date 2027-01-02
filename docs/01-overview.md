@@ -2,7 +2,7 @@
 
 Dec 28, 2026 · @Mohamed
 
-CineZone is a cross-platform app for booking exact seats across a network of partner cinemas: pick a movie or a cinema, a format such as IMAX or 4DX, a showtime and your seats, then pay. It ships as v1.0.0 in about 16 working days across 9 micro-sprints, built and run like a production product.
+CineZone is a cross-platform app for booking exact seats across a network of partner cinemas: pick a movie or a cinema, a format such as IMAX or 4DX, a showtime and your seats, then pay. It ships as v1.0.0 in about 17 working days across 9 micro-sprints, built and run like a production product.
 
 ## Product vision
 
@@ -44,6 +44,8 @@ These are example users, one per role, to keep the stories easy to read. CineZon
 - Seat holds of up to 6 seats for 10 minutes, with a Complete your booking prompt that resumes your own hold after a crash, a closed app or a declined payment. Cinemas with free seating sell a number of places instead, with the same holds, resume and tickets.
 - Checkout through a payment provider interface (a mock provider now, Paymob test mode if sandbox access comes through), QR tickets.
 - A Your Tickets tab with in-progress, upcoming and past bookings, upcoming tickets readable offline.
+- A link for each ticket in a booking, so a friend can get in on their own without an account.
+- A notice on the first visit that CineZone is a demo and sells no real tickets.
 - Notifications for sign-up, booking confirmation and showtime cancellation, by email (sent to a demo inbox in v1.0) and in a Messages screen in the app, through channel interfaces ready for SMS or WhatsApp later.
 - Usher scan at the screen entrance.
 - iOS, Android and web from one Expo codebase, with credits to elCinema.com and TMDB in the About screen.

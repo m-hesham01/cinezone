@@ -308,6 +308,24 @@ Scenario: Only movies with upcoming showtimes appear
   And "Old Reel" is not shown
 ```
 
+**US-33 Demo notice.** As a visitor, I want to be told straight away that CineZone is a demo, so that I don’t try to book a real ticket. It opens over the home page, and nothing behind it responds until it is closed. (Should)
+
+```gherkin
+Scenario: First visit
+  Given someone opens CineZone on this device for the first time
+  When the home page appears
+  Then a notice over it says this is a portfolio project and that no real tickets are sold
+  And it welcomes recruiters, and links to Mohamed's portfolio and to the README on GitHub
+  And the page behind it doesn't respond until they close it
+
+Scenario: Already seen
+  Given someone closed the notice
+  When they open CineZone again on the same device
+  Then the home page appears without it
+```
+
+Draft wording, to polish when it is built: “This is a demo. If you’re a recruiter who came from my portfolio, you’re in the right place, so feel free to close this. If you were hoping to book a movie ticket, sorry to disappoint you: CineZone is a personal project and sells no real tickets. You’re welcome to see more of my work, or read how this was built.” The README has to be presentable before v1.0.0, because the notice links to it.
+
 **US-07 Movie-first booking.** As a moviegoer, after picking a movie I want to choose a cinema, then a format offered there, then a showtime.
 
 ```gherkin
@@ -540,6 +558,33 @@ Scenario: Ushers only scan at their own cinema
   When she scans a ticket for another cinema
   Then the app shows "Not valid here" and nothing else about the ticket
 ```
+
+**US-34 Send a friend their ticket.** As a moviegoer who booked for a group, I want to send a friend a link to their own ticket, so that someone running late can get in without me leaving a printed ticket with the usher. (Should)
+
+```gherkin
+Scenario: A friend opens their ticket
+  Given Layla has a confirmed booking for 6 people
+  When she takes the link for one ticket and Omar opens it in a browser, without an account
+  Then he sees the movie, the cinema, the showtime and a QR code in the middle that admits one person
+  And nothing about Layla or the other tickets
+
+Scenario: The booking's own QR code after splitting
+  Given Layla took one ticket out of her booking for 6
+  When she opens the booking
+  Then it shows a new QR code that admits the other 5
+
+Scenario: A screenshot from before the split
+  Given Layla took a screenshot of the QR code for all 6 before splitting
+  When Nour scans the screenshot
+  Then nobody is admitted
+  And Nour's app says the booking was split, and to ask for the new QR code in the CineZone app
+
+Scenario: A link that doesn't exist
+  When someone opens a made-up ticket link
+  Then they see the same "not found" page as for any other address
+```
+
+Layla never has to say who gets which ticket: she takes a link per ticket and sends it however she likes. Anyone with the link can use the ticket, so links are long and random and kept out of search engines. The details are designed just before the story is built, starting with the open question about it in docs/11.
 
 ### E9 Data import and admin
 
